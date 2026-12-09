@@ -38,6 +38,15 @@ class ExampleFileTests(unittest.TestCase):
                 self.assertNotIn("CHECKPOINT=", text)
                 self.assertNotIn("nvidia", text.lower())
 
+    def test_the_examples_leave_the_place_and_the_key_to_serve_sh(self):
+        # From upstream 1.4.0 the engine refuses TF_GLM_WORLD and TF_GLM_RANK; serve.sh passes --tp and --rank,
+        # and names /work/rank.key unless a rank file names another key.
+        for path in sorted(EXAMPLES.glob("tp*-rank*.env")):
+            with self.subTest(example=path.name):
+                values = settings(path.name)
+                for name in ("TF_GLM_WORLD", "TF_GLM_RANK", "TF_RANK_SECRET_FILE"):
+                    self.assertNotIn(name, values)
+
 
 class RingOfFourTests(unittest.TestCase):
     """The reference ring of four at TP=4: 04 -> 05 -> 07 -> 06 -> 04, with no cable across."""

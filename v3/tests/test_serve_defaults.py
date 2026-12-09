@@ -77,6 +77,14 @@ class ReleaseDefaultsTests(unittest.TestCase):
                 int(values["TF_KV_SHARE"]), 4 * int(values["PARALLEL"])
             )
 
+    def test_every_tp_keeps_nan_index_scores_and_takes_the_copies(self):
+        # From 3.17.0, every size: upstream's three opt-ins on (upstream 1.4.2, all off by default). The engine
+        # refuses TF_GLM_COPY_SHARE=1 without TF_GLM_COPIES=1 (glm/cuda_copy_policy.zig), so both stay together.
+        for tp in SIZES:
+            values = defaults(tp)
+            for name in ("TF_GLM_INDEX_NAN", "TF_GLM_COPIES", "TF_GLM_COPY_SHARE"):
+                self.assertEqual(values[name], "1", (tp, name))
+
     def test_the_files_are_lf_for_bash(self):
         for tp in SIZES:
             self.assertNotIn(b"\r", (LINE / f"config/tp{tp}.env").read_bytes())
@@ -502,6 +510,21 @@ class ServeTests(unittest.TestCase):
         self.assertNotIn("--vision", args)
         self.assertIn("vision 0", start)
 
+    def test_the_index_nan_and_the_copies_reach_every_rank_and_turn_off_with_a_zero(
+        self,
+    ):
+        # serve.sh passes TF_GLM_COPY_SHARE=1 without TF_GLM_COPIES=1 on to the engine, which refuses it.
+        names = ("TF_GLM_INDEX_NAN", "TF_GLM_COPIES", "TF_GLM_COPY_SHARE")
+        for tp in SIZES:
+            for rank in range(tp):
+                with self.subTest(tp=tp, rank=rank):
+                    env = self.serve(tp, rank=str(rank))[1]
+                    self.assertEqual([env[n] for n in names], ["1", "1", "1"])
+        env = self.serve(2, "".join(f"{n}=0\n" for n in names))[1]
+        self.assertEqual([env[n] for n in names], ["0", "0", "0"])
+        env = self.serve(2, "TF_GLM_COPIES=0\n")[1]
+        self.assertEqual((env["TF_GLM_COPIES"], env["TF_GLM_COPY_SHARE"]), ("0", "1"))
+
     def test_the_wire_can_be_turned_off_with_a_zero(self):
         _, env, _ = self.serve(3, "TF_GLM_ROCE_MULTI=0\n")
         self.assertEqual(env["TF_GLM_ROCE_MULTI"], "0")
@@ -524,11 +547,13 @@ class ServeTests(unittest.TestCase):
             "mtp-confidence unset",
             "wire 0",
             "reserve 9",
+            "index-nan 1 copies 1 copy-share 1",
             "rank-key ROOT/rank.key",
         ):
             self.assertIn(shown, start)
-        _, _, start = self.serve(3, "PARALLEL=\n")
+        _, _, start = self.serve(3, "PARALLEL=\nTF_GLM_COPIES=0\nTF_GLM_COPY_SHARE=0\n")
         for shown in (
+            "index-nan 1 copies 0 copy-share 0",
             "parallel auto",
             "mtp-confidence 0.5",
             "wire 1",
