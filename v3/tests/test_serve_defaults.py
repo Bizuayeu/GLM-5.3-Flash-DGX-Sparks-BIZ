@@ -189,8 +189,27 @@ class ServeScriptTextTests(unittest.TestCase):
         self.assertEqual(serve.count("export NCCL_COMM_ID="), 1)
         self.assertLess(
             serve.index('. "$rank_env"'),
-            serve.index('export NCCL_COMM_ID="$MASTER:${NCCL_PORT:-29583}"'),
+            serve.index("nccl_port=${NCCL_PORT:-29583}\n"),
         )
+        self.assertIn('export NCCL_COMM_ID="$MASTER:$nccl_port"\n', serve)
+        self.assertIn('--master "$MASTER" --master-port "$nccl_port"', serve)
+
+    def test_serve_sh_places_the_rank_by_flags_not_the_retired_aliases(self):
+        # From upstream 1.4.0 the engine refuses TF_GLM_WORLD and TF_GLM_RANK (platform/environment.zig).
+        serve = (LINE / "scripts/serve.sh").read_text(encoding="utf-8")
+        self.assertIn('args=(--tp "$tp" --rank "$rank"', serve)
+        self.assertNotIn("TF_GLM_RANK=", serve)
+        self.assertNotIn("TF_GLM_WORLD=", serve)
+
+    def test_serve_sh_checks_the_ranks_key_as_the_engine_reads_it(self):
+        serve = (LINE / "scripts/serve.sh").read_text(encoding="utf-8")
+        self.assertIn(
+            "export TF_RANK_SECRET_FILE=${TF_RANK_SECRET_FILE:-/work/rank.key}\n", serve
+        )
+        self.assertIn('[ ! -f "$key" ]', serve)
+        self.assertIn('stat -L -c %a "$key"', serve)
+        self.assertIn("(( 8#$key_mode & 8#077 ))", serve)
+        self.assertLess(serve.index("8#077"), serve.index("exec tensorfold-native"))
 
     def test_serve_sh_reads_the_reasoning_effort_once(self):
         # Unset: high. Empty: no --reasoning-effort, the chat template's own.
@@ -211,11 +230,22 @@ class ServeScriptTextTests(unittest.TestCase):
 
 @unittest.skipIf(os.name == "nt", "runs bash")
 class ServeTests(unittest.TestCase):
-    def run_serve(self, tp, rank_file="", rank="0", release=None, extra=()):
+    def run_serve(
+        self,
+        tp,
+        rank_file="",
+        rank="0",
+        release=None,
+        extra=(),
+        key_mode=0o600,
+        prepare=None,
+    ):
         """serve.sh beside the release's files with the engine stubbed: its exit code, output (the temporary
         folder as ROOT) and errors. Both checkpoints' folders are made under ROOT/hub, which the release's files
         and the rank file name for /hub; release, if given, rewrites tp{tp}.env's text, and extra follows the
-        rank file on serve.sh's command line."""
+        rank file on serve.sh's command line. The rank file names the ranks' key at ROOT/rank.key, made with
+        key_mode, or none when key_mode is None (serve.sh's own /work/rank.key, which the runner lacks); prepare,
+        if given, gets the temporary folder before serve.sh runs, and the rank file may name it ROOT."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             shutil.copy(LINE / "scripts/serve.sh", root)
@@ -228,8 +258,18 @@ class ServeTests(unittest.TestCase):
             for name in config.CHECKPOINTS:
                 (root / folder(name).lstrip("/")).mkdir(parents=True)
             rank_env = root / "rank.env"
-            rank_file = rank_file.replace("/hub/", f"{root}/hub/")
-            rank_env.write_text("MASTER=10.0.0.1\n" + rank_file, encoding="utf-8")
+            rank_file = rank_file.replace("/hub/", f"{root}/hub/").replace(
+                "ROOT/", f"{root}/"
+            )
+            head = "MASTER=10.0.0.1\n"
+            if key_mode is not None:
+                key = root / "rank.key"
+                key.write_text("k" * 44 + "\n", encoding="utf-8")
+                key.chmod(key_mode)
+                head += f"TF_RANK_SECRET_FILE={key}\n"
+            rank_env.write_text(head + rank_file, encoding="utf-8")
+            if prepare:
+                prepare(root)
             engine = root / "tensorfold-native"
             engine.write_text(
                 '#!/bin/bash\nprintf "arg %s\\n" "$@"\nprintenv\n', encoding="utf-8"
@@ -242,7 +282,11 @@ class ServeTests(unittest.TestCase):
                 text=True,
                 check=False,
             )
-            return run.returncode, run.stdout.replace(str(root), "ROOT"), run.stderr
+            return (
+                run.returncode,
+                run.stdout.replace(str(root), "ROOT"),
+                run.stderr.replace(str(root), "ROOT"),
+            )
 
     def serve(self, tp, rank_file="", rank="0", extra=()):
         """serve.sh with the engine stubbed: its arguments, environment and start line."""
@@ -297,14 +341,14 @@ class ServeTests(unittest.TestCase):
         for key in WIRE:
             self.assertNotIn(key, env)
         self.assertEqual(env["TENSORFOLD_MEMORY_RESERVE_GIB"], "14")
-        self.assertEqual(env["TF_GLM_WORLD"], "4")
+        self.assertEqual(self.flag(args, "--tp"), "4")
 
     def test_each_rank_of_a_tp_starts_and_no_other(self):
         for tp in SIZES:
             for rank in range(tp):
                 with self.subTest(tp=tp, rank=rank):
-                    _, env, _ = self.serve(tp, rank=str(rank))
-                    self.assertEqual(env["TF_GLM_RANK"], str(rank))
+                    args = self.serve(tp, rank=str(rank))[0]
+                    self.assertEqual(self.flag(args, "--rank"), str(rank))
         code, out, err = self.run_serve(3, rank="3")
         self.assertEqual(code, 2, err)
         self.assertIn("rank 3 is outside TP=3", err)
@@ -417,6 +461,9 @@ class ServeTests(unittest.TestCase):
             "TF_GLM_ROCE_MULTI",
             "TF_GLM_PROMPT_PAIR",
             "TF_GLM_L2PF",
+            "TF_GLM_INDEX_NAN",
+            "TF_GLM_COPIES",
+            "TF_GLM_COPY_SHARE",
         ):
             for value in ("0", "1"):
                 with self.subTest(name=name, value=value):
@@ -464,6 +511,7 @@ class ServeTests(unittest.TestCase):
             "mtp-confidence unset",
             "wire 0",
             "reserve 9",
+            "rank-key ROOT/rank.key",
         ):
             self.assertIn(shown, start)
         _, _, start = self.serve(3, "PARALLEL=\n")
@@ -500,6 +548,81 @@ class ServeTests(unittest.TestCase):
             ("--api-key-file", "/run/key"),
         ):
             self.assertEqual(self.flag(args, name), value, name)
+
+    def test_the_engine_takes_its_place_from_the_flags_at_rank_0s_address(self):
+        # From upstream 1.4.0 the engine refuses TF_GLM_WORLD and TF_GLM_RANK; --master with --master-port names the
+        # NCCL_COMM_ID serve.sh exports, which the engine keeps as it is equal (cuda/rendezvous.zig), and the liveness
+        # lines take the port after it.
+        for tp in SIZES:
+            for rank in range(tp):
+                with self.subTest(tp=tp, rank=rank):
+                    args, env, _ = self.serve(tp, rank=str(rank))
+                    self.assertEqual(
+                        args[2:10],
+                        ["--tp", str(tp), "--rank", str(rank), "--master", "10.0.0.1"]
+                        + ["--master-port", "29583"],
+                    )
+                    self.assertEqual(env["NCCL_COMM_ID"], "10.0.0.1:29583")
+                    self.assertNotIn("TF_GLM_WORLD", env)
+                    self.assertNotIn("TF_GLM_RANK", env)
+        args, env, _ = self.serve(2, "NCCL_PORT=29600\n")
+        self.assertEqual(self.flag(args, "--master-port"), "29600")
+        self.assertEqual(env["NCCL_COMM_ID"], "10.0.0.1:29600")
+
+    def test_the_engine_gets_the_ranks_key_the_rank_file_names(self):
+        _, env, start = self.serve(3)
+        self.assertEqual(env["TF_RANK_SECRET_FILE"], "ROOT/rank.key")
+        self.assertIn("rank-key ROOT/rank.key", start)
+
+    def test_without_a_line_the_ranks_key_is_work_rank_key(self):
+        # An empty line keeps it too: every group here spans hosts, so a rank never goes without a key.
+        for rank_file in ("", "TF_RANK_SECRET_FILE=\n"):
+            with self.subTest(rank_file=rank_file):
+                code, out, err = self.run_serve(2, rank_file, key_mode=None)
+                self.assertEqual(code, 2, err)
+                self.assertIn("TF_RANK_SECRET_FILE: no file /work/rank.key;", err)
+                self.assertNotIn("[serve.sh]", out)
+
+    def test_a_missing_key_stops_the_start_and_says_how_to_make_one(self):
+        code, out, err = self.run_serve(2, "TF_RANK_SECRET_FILE=ROOT/none.key\n")
+        self.assertEqual(code, 2, err)
+        self.assertIn("TF_RANK_SECRET_FILE: no file ROOT/none.key;", err)
+        self.assertIn("umask 077; head -c 32 /dev/urandom | base64 > rank.key", err)
+        self.assertEqual(len(err.splitlines()), 1, err)
+        self.assertNotIn("[serve.sh]", out)
+
+    def test_a_key_with_any_group_or_other_bit_stops_the_start(self):
+        # As rank_key.zig: the mode masked with 077 must be 0, so 0400 and 0700 pass and a group's x does not.
+        for mode in (0o600, 0o400, 0o700):
+            with self.subTest(mode=oct(mode)):
+                code, _, err = self.run_serve(2, key_mode=mode)
+                self.assertEqual(code, 0, err)
+        for mode in (0o644, 0o640, 0o604, 0o610, 0o601, 0o660):
+            with self.subTest(mode=oct(mode)):
+                code, out, err = self.run_serve(2, key_mode=mode)
+                self.assertEqual(code, 2, err)
+                self.assertIn(
+                    f"TF_RANK_SECRET_FILE: ROOT/rank.key is mode {mode:o},", err
+                )
+                self.assertIn("chmod 600", err)
+                self.assertNotIn("[serve.sh]", out)
+
+    def test_a_link_to_a_private_key_serves_and_a_folder_does_not(self):
+        # The engine opens the key through links (secret mounts are links) and reads the file's own mode.
+        def link(root):
+            (root / "link.key").symlink_to(root / "rank.key")
+            (root / "folder.key").mkdir(mode=0o700)
+
+        code, out, err = self.run_serve(
+            2, "TF_RANK_SECRET_FILE=ROOT/link.key\n", prepare=link
+        )
+        self.assertEqual(code, 0, err)
+        self.assertIn("rank-key ROOT/link.key", out)
+        code, out, err = self.run_serve(
+            2, "TF_RANK_SECRET_FILE=ROOT/folder.key\n", prepare=link
+        )
+        self.assertEqual(code, 2, err)
+        self.assertIn("TF_RANK_SECRET_FILE: no file ROOT/folder.key;", err)
 
     def test_more_arguments_go_to_the_engine_last(self):
         args, _, _ = self.serve(2, extra=("--alias", "x"))
