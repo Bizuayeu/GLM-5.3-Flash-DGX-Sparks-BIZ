@@ -100,6 +100,19 @@ class ReleaseDefaultsTests(unittest.TestCase):
         cluster = (LINE / "scripts/cluster.sh").read_text(encoding="utf-8")
         self.assertIn(f"bash {dest} $TP $1 /work/rank.env", cluster)
 
+    def test_cluster_sh_checks_the_key_serve_sh_reads_at_work(self):
+        # WORK is the host's directory at /work (create_container.sh), so WORK/rank.key is serve.sh's default key.
+        create = (LINE / "scripts/create_container.sh").read_text(encoding="utf-8")
+        self.assertIn('-v "$work:/work"', create)
+        serve = (LINE / "scripts/serve.sh").read_text(encoding="utf-8")
+        self.assertIn("${TF_RANK_SECRET_FILE:-/work/rank.key}", serve)
+        cluster = (LINE / "scripts/cluster.sh").read_text(encoding="utf-8")
+        self.assertIn("f=$WORK/rank.key;", cluster)
+        self.assertIn("-perm /077", cluster)
+        self.assertLess(
+            cluster.index("f=$WORK/rank.key;"), cluster.index('launch "$r"')
+        )
+
     def test_serve_sh_logs_the_engine_ref_where_the_image_records_it(self):
         image = (LINE / "docker/Dockerfile").read_text(encoding="utf-8")
         dest = re.search(r"^COPY --from=build /out/ENGINE (\S+)$", image, re.MULTILINE)[

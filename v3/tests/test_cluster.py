@@ -117,10 +117,14 @@ class ClusterTests(unittest.TestCase):
         gone=(),
         gone_lower=(),
         fails_socket=(),
+        key_mode=0o600,
+        host_keys=None,
     ):
         """Runs ``cluster.sh CLUSTER_ENV ARGS`` against hosts h0 h1 … (rank order) and returns its exit code,
         output and errors, the ssh calls as (host, command), the sleeps, and the memory guard's starts as
-        (host, arguments), with the temporary folder written ROOT."""
+        (host, arguments), with the temporary folder written ROOT. Every host's WORK is ROOT/work, which holds
+        the ranks' key with key_mode; host_keys, a mode or None (no key) by host, gives each host a WORK of its
+        own, ROOT/hosts/HOST, for the key check alone (a rank's log is still written to ROOT/work)."""
         hosts = [f"h{r}" for r in range(tp)] if hosts is None else hosts
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -157,9 +161,20 @@ class ClusterTests(unittest.TestCase):
                     (root / f"{prefix}.{host}").touch()
             if serves:
                 (root / "serves").touch()
+            work = f"{root}/work"
+            keys = {"": key_mode}
+            if host_keys is not None:
+                work = f"'{root}/hosts/$STUB_HOST'"
+                keys = {f"hosts/{h}": host_keys.get(h, 0o600) for h in hosts}
+            for folder, mode in keys.items():
+                place = root / (folder or "work")
+                place.mkdir(parents=True, exist_ok=True)
+                if mode is not None:
+                    (place / "rank.key").write_text("k" * 44 + "\n", encoding="utf-8")
+                    (place / "rank.key").chmod(mode)
             env_file = root / "cluster.env"
             env_file.write_text(
-                f'TP={tp}\nHOSTS="{" ".join(hosts)}"\nCHECKOUT={root}/checkout\nWORK={root}/work\n',
+                f'TP={tp}\nHOSTS="{" ".join(hosts)}"\nCHECKOUT={root}/checkout\nWORK={work}\n',
                 encoding="utf-8",
             )
             run = subprocess.run(
@@ -286,6 +301,42 @@ class ClusterTests(unittest.TestCase):
         self.assertEqual(run.code, 1)
         self.assertIn("rank 1 h1 already runs an engine", run.out)
         self.assertEqual(self.launches(run), [])
+
+    def test_a_host_without_a_private_key_stops_the_start_before_any_rank_starts(self):
+        # One line a host that fails, as serve.sh and the engine take the key: a regular file with no group or
+        # other permission bit (0400 passes).
+        run = self.cluster(
+            4, "start", "L", host_keys={"h0": 0o400, "h1": None, "h3": 0o640}
+        )
+        self.assertEqual(run.code, 1)
+        self.assertEqual(
+            run.out.splitlines(),
+            [
+                "rank 1 h1: ROOT/hosts/$STUB_HOST/rank.key is missing; the ranks' key, SETUP.md step 4",
+                "rank 3 h3: ROOT/hosts/$STUB_HOST/rank.key is open to other users (chmod 600 it); the ranks' key,"
+                " SETUP.md step 4",
+            ],
+        )
+        self.assertEqual(self.launches(run), [])
+        self.assertEqual(run.watches, [])
+
+    def test_a_private_key_lets_the_start_go_on(self):
+        for mode in (0o600, 0o400, 0o700):
+            with self.subTest(mode=oct(mode)):
+                run = self.cluster(2, "start", "L", key_mode=mode)
+                self.assertEqual(run.code, 0, run.out + run.err)
+                self.assertIn("READY after", run.out)
+        for mode in (0o604, 0o610):
+            with self.subTest(mode=oct(mode)):
+                run = self.cluster(2, "start", "L", key_mode=mode)
+                self.assertEqual(run.code, 1)
+                self.assertIn(
+                    "rank 0 h0: ROOT/work/rank.key is open to other users", run.out
+                )
+                self.assertIn(
+                    "rank 1 h1: ROOT/work/rank.key is open to other users", run.out
+                )
+                self.assertEqual(self.launches(run), [])
 
     def test_stop_ends_rank_0_first_and_then_any_rank_left(self):
         for stays, pkills in (((), ["h0"]), (("h2",), ["h0", "h2"])):

@@ -48,6 +48,14 @@ cp v3/examples/tp4-rank0.graph.xml ~/glm53-tf3/graph.xml      # at TP=4 also the
 
 Edit `~/glm53-tf3/rank.env` with this host's values: `MASTER` (rank 0's address on the link, the same on every rank), `NCCL_IB_HCA` (the RDMA devices on the links, both rails), `NCCL_IB_GID_INDEX` and `NCCL_SOCKET_IFNAME`; also `NCCL_PORT` if 29583 is taken. The examples are the reference hosts' files and say what each line was measured as. The file is sourced by `bash`, not passed to `docker --env-file`. Lines the examples leave commented out change a default: `PARALLEL`, `CONTEXT`, `VISION`, the heat bands and at TP=3 the KV pages (`TF_KV_PAGES=off` with an empty `TF_KV_SHARE=`) for every rank alike, and `API_KEY_FILE` on rank 0 alone ([configuration](docs/configuration.md#rank-file)). Another checkpoint than your TP size's is one more line in every rank file: `CHECKPOINT=/hub/models--Bizuayeu--GLM-5.3-Flash-XSFP4/snapshots/<the revision in config/xsfp4.lock.json>` for XSFP4 at TP=2, and `CHECKPOINT=/hub/models--Bizuayeu--GLM-5.3-Flash-Jammed-XSFP4/snapshots/<the revision in config/jammed.lock.json>` for Jammed XSFP4 at any size. Jammed XSFP4 NZ5's line at TP=3 or TP=4 names its folder the same way, at the revision in [`config/nz5.lock.json`](config/nz5.lock.json); 3.16.0's acceptance did not serve it there ([checkpoints](README.md#checkpoints)). The TP=4 examples are the reference ring of four's, 04 → 05 → 07 → 06 → 04 with no cable across: beside TP=3's NCCL lines they name the ring alone, the rank's graph, connections on first use with cuMem on, and `TF_GLM_PREFILL_REDUCE=gather` ([NCCL](docs/configuration.md#nccl)). The `tp2-04-05`, `tp2-06-07`, `tp2-04-06` and `tp2-05-07` examples serve the same ring as two pairs, each with a cluster file of its own: 04-05 and 06-07 have each served at TP=2, 04-06 and 05-07 have not been started, and no two pairs have served at once.
 
+The ranks prove a shared key to each other, and the engine refuses ranks on more than one host without one (from upstream 1.3.8). Make it once, on one host:
+
+```sh
+(umask 077; head -c 32 /dev/urandom | base64 > ~/glm53-tf3/rank.key)   # the ranks' key, at /work/rank.key
+```
+
+Copy it from that host into every other host's WORK directory over the hosts' own link, not through another machine (`scp -p ~/glm53-tf3/rank.key <the host's address on the link>:glm53-tf3/`), and run `chmod 600 ~/glm53-tf3/rank.key` on each. Every host holds the same file. `serve.sh` stops before the engine when it is missing or other users have any permission on it, and `cluster.sh start` checks every host's before it starts a rank. A `TF_RANK_SECRET_FILE` line in the rank file names another file ([configuration](docs/configuration.md#rank-file)), which `cluster.sh` does not check. To change the key, replace the file on every host and start again.
+
 The engine needs no build step on the host: its kernels are in the binary.
 
 ## 5. Start
@@ -62,7 +70,7 @@ At TP=2 and TP=4 it starts the highest rank first and rank 0 last. At TP=3 it st
 
 Read each rank's startup lines:
 
-- `[serve.sh]`: TP, rank, `MASTER`, the window (`context`: 1048576), `parallel` (4 at TP=2, 8 at TP=3 and TP=4, `auto` for an empty `PARALLEL=`), the release's other settings (`kept`, `prefill-share`, `solo`, `mtp-confidence` and `reserve`, `unset` for one that is off; `wire`, 1 at TP=3 and 0 at the other sizes), `vision` (1, or 0 for `VISION=0`), the heat bands, the engine commit of the image, `TF_GLM_MM` (`unset` unless the rank file sets it) and the checkpoint folder (`checkpoint`)
+- `[serve.sh]`: TP, rank, `MASTER`, the window (`context`: 1048576), `parallel` (4 at TP=2, 8 at TP=3 and TP=4, `auto` for an empty `PARALLEL=`), the release's other settings (`kept`, `prefill-share`, `solo`, `mtp-confidence` and `reserve`, `unset` for one that is off; `wire`, 1 at TP=3 and 0 at the other sizes), `vision` (1, or 0 for `VISION=0`), the rank key's file (`rank-key`), the heat bands, the engine commit of the image, `TF_GLM_MM` (`unset` unless the rank file sets it) and the checkpoint folder (`checkpoint`)
 - rank 0's load line, `[tensorfold] CUDA sm_121 …`: the model's GiB, the streams at once (`4 streams at once` at TP=2, `8 streams at once` at TP=3 and TP=4), the KV pages they and the engine's own sequence take (`taking N pages of 512 rows`), the GiB left, and `the prompt cache over the pool's pages`
 - each rank's NCCL lines (`via NET/IB`, logged once at start by the rank file's `NCCL_DEBUG` lines) name `NET/IB` for every connection, none over sockets
 - the `serving` line: the model name (`glm-tf` unless `MODEL_NAME` is set in the rank file), `127.0.0.1:8095` unless `HOST` and `PORT` are, and the window

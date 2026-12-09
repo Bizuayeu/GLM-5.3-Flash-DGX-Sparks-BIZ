@@ -4,7 +4,9 @@
 #                                                 cluster.sh CLUSTER_ENV status
 # CLUSTER_ENV (examples/cluster.tp*.env) sets TP, HOSTS (SSH names in rank order), CHECKOUT (this repository on
 # each host, for the memory guard) and optionally SSH, CONTAINER and WORK (each host's directory at /work).
-# start: every rank runs `serve.sh TP RANK /work/rank.env` in its container. TP=2 and TP=4: the highest rank first,
+# start: stops first if a host runs an engine, or lacks WORK/rank.key with no group or other permission bit (the
+#        ranks' key; a rank file naming another key path is serve.sh's to check, not this).
+#        Every rank runs `serve.sh TP RANK /work/rank.env` in its container. TP=2 and TP=4: the highest rank first,
 #        rank 0 last. TP=3: the three ranks together, rank 0 last. Then the memory guard (hostwatch.sh) on every host;
 #        waits for rank 0's "serving" line and stops at the first rank that refuses or whose engine is gone. Logs:
 #        WORK/logs/serve-rRANK-LABEL.log, hostwatch-LABEL.log.
@@ -66,6 +68,16 @@ start)
     [ "$n" = 0 ] || { echo "rank $r ${H[$r]} already runs an engine"; exit 1; }
     $SSH "${H[$r]}" "mkdir -p $WORK/logs" || exit 1
   done
+  # The ranks' key on every host, as serve.sh and the engine take it: WORK/rank.key a regular file (through links)
+  # with no group or other permission bit. A rank file naming another key is not checked here; serve.sh checks it.
+  keyless=
+  for r in "${!H[@]}"; do
+    why=$($SSH "${H[$r]}" "f=$WORK/rank.key; if [ ! -f \"\$f\" ]; then echo 'is missing'; \
+elif [ -n \"\$(find -L \"\$f\" -maxdepth 0 -perm /077)\" ]; then echo 'is open to other users (chmod 600 it)'; fi") \
+      || why="cannot be checked (ssh failed)"
+    [ -z "$why" ] || { echo "rank $r ${H[$r]}: $WORK/rank.key $why; the ranks' key, SETUP.md step 4"; keyless=1; }
+  done
+  [ -z "$keyless" ] || exit 1
   if [ "$TP" = 3 ]; then
     for r in 2 1 0; do launch "$r" "$label" "$@"; done
   else

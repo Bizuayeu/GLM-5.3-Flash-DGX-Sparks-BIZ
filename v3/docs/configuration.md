@@ -24,8 +24,9 @@ The settings a 3.x deployment sets, and the engine's that this line names or mea
 
 | Setting | Default | Meaning | Ranks |
 |---|---|---|---|
-| `MASTER` | none, required | rank 0's address on the link between the hosts; `serve.sh` gives the engine `NCCL_COMM_ID=MASTER:NCCL_PORT` | the same on every rank |
-| `NCCL_PORT` | `29583` | rank 0's port in `NCCL_COMM_ID`, where rank 0's NCCL bootstrap listens; the ranks' liveness lines take the port after it | the same |
+| `MASTER` | none, required | rank 0's address on the link between the hosts; `serve.sh` gives the engine `--master MASTER` and `NCCL_COMM_ID=MASTER:NCCL_PORT` | the same on every rank |
+| `NCCL_PORT` | `29583` | rank 0's port in `NCCL_COMM_ID` and `--master-port`, where rank 0's NCCL bootstrap listens; the ranks' liveness lines take the port after it | the same |
+| `TF_RANK_SECRET_FILE` | `/work/rank.key`; an empty value takes the default | the ranks' shared key (upstream 1.3.8, #3041): ranks on more than one host prove it to each other before any other byte, and a rank that reaches another host without one refuses to start. `serve.sh` stops before the engine when the file is missing or has any group or other permission bit (`chmod 600`; `0400` passes too); the engine also refuses one under 32 bytes or over 4 KiB. Made once and copied to every host ([setup §4](../SETUP.md#4-container-and-rank-file-on-each-host)); `cluster.sh start` checks `WORK/rank.key` on every host first, not a file another path names | every rank, the same contents on every host |
 | `CONTEXT` | `1048576`; an empty value takes the default | the window (`--context`) | the same; compared at start |
 | `PARALLEL` | `4` at TP=2, `8` at TP=3 and TP=4 | requests decoded at once (`--parallel`); an empty value passes none, and the engine takes up to 8 streams as the memory free at start allows (accepted at both TP sizes); a number that does not fit is refused at start | rank 0, which sizes every rank's streams by the smallest room among them |
 | `TF_KV_SHARE` | `16` at TP=2, `32` at TP=3 and TP=4 | the prompt cache over the KV pool's pages: kept prompts stay as pages, with at most this many states past them, each in a slot of the startup plan. Rank 0's load line names the slots; when fewer fit, it says how many and whether a `--prompt-cache-gib` would hold them all. Below four states a stream the engine warns that live streams evict each other's. A value over 64 stops the start. An empty value or `0` goes back to the prompt cache in copies (`--prompt-cache-gib`). Up to 3.11.x it was `TF_GLM_KV_SHARE`, which upstream 1.2.4's engine refuses at start (#2211) | the same |
@@ -43,14 +44,14 @@ The settings a 3.x deployment sets, and the engine's that this line names or mea
 | `TF_HEAT_HIGH`, `TF_HEAT_LOW` | `92`, `88` (°C) | the prefill heat wait's band ([compared across the ranks](#compared-across-the-ranks)); `serve.sh` passes an empty one on as it is, and the engine refuses one without the other, so empty both for no wait | the same; compared at start |
 | any other variable | none | exported to the engine: the [engine environment](#engine-environment) (`TF_GLM_*`, `TF_ROCE*` and the rest) and the [NCCL settings](#nccl) | as each says |
 
-The example files hold the reference hosts' values, with the lines that change a default commented out. The file is sourced by `bash`, so trailing comments are allowed and `docker --env-file` cannot read it. `serve.sh` sets `TF_GLM_RANK` and `TF_GLM_WORLD` from its arguments after it reads the file, so the file cannot change them.
+The example files hold the reference hosts' values, with the lines that change a default commented out. The file is sourced by `bash`, so trailing comments are allowed and `docker --env-file` cannot read it. `serve.sh` gives the engine its place (`--tp`, `--rank`) from its arguments after it reads the file, so the file cannot change it. From upstream 1.4.0 the engine refuses `TF_GLM_WORLD` and `TF_GLM_RANK`, which `serve.sh` set up to 3.16.x, so a file that sets them stops the start.
 
 ## What serve.sh fixes
 
 - `--max-tokens 32768`: the reply limit, reasoning included, for a request that names no `max_tokens` (the engine's own default is 4,096).
 - `--no-update-check`: this engine takes the flag and does nothing with it.
-- `NCCL_COMM_ID`, `TF_GLM_RANK` and `TF_GLM_WORLD`, from its arguments and the rank file.
-- The window, the effort, the streams, the vision tower, the checkpoint and the wire's settings from the release's file and the rank file, as above. A TP other than 2, 3 or 4, a rank outside it, a release file without `CHECKPOINT` or a checkpoint folder the host lacks stops `serve.sh` before the engine starts.
+- `--tp`, `--rank`, `--master`, `--master-port` and `NCCL_COMM_ID`, from its arguments and the rank file's `MASTER` and `NCCL_PORT`.
+- The window, the effort, the streams, the vision tower, the checkpoint and the wire's settings from the release's file and the rank file, as above. A TP other than 2, 3 or 4, a rank outside it, a release file without `CHECKPOINT`, a checkpoint folder the host lacks, or a rank key that is missing or open to other users stops `serve.sh` before the engine starts.
 
 Arguments after `TP RANK RANK_ENV` (after the label, through `cluster.sh`) follow these, so a value flag given again takes the later value (`--context 131072` over `CONTEXT`), and `--api-key` and `--alias` add to their lists. `cluster.sh` quotes each one for SSH and `bash -c`, so an argument with a space or a quote arrives whole.
 
@@ -80,7 +81,7 @@ Flags that can follow the label, with the engine's defaults. The ranks compare t
 
 The engine's other flags (`--record`, `--compact-*`, `--recall*`, `--cortheon`, `--dashboard` and the rest of `--help`) were not run on 3.x.
 
-The parser stops every rank at start on a flag this build does not serve: `--tp`, `--rank`, `--master` and `--master-port` (the ranks come from `TF_GLM_RANK` and `TF_GLM_WORLD`), `--speed-up`, `--checkpoint-slots`, `--kv-dtype`, `--prefill-fp8`, `--spill-gib`, `--lane-kernels`, `--vision-offload` and the Python engine's other flags. GLM on CUDA refuses at start `--mtp-drafts` (its MTP head drafts at the lanes' depth, and `--mtp-confidence` stops its chains), `--mtp-confidence` together with `--drafter`, `--policy`, `--precision`, `--prompt-cache-over-cap`, `--slide`, `--learn` and `--learn-conversations`, `--segments` above 1, and a `--context` past the model's window (`0` asks for the model's own). `--snapshot-dir` and `--max-snapshots` take only `none` and `0`.
+The parser stops every rank at start on a flag this build does not serve: `--speed-up`, `--checkpoint-slots`, `--kv-dtype`, `--prefill-fp8`, `--spill-gib`, `--lane-kernels`, `--vision-offload` and the Python engine's other flags. GLM on CUDA refuses at start `--mtp-drafts` (its MTP head drafts at the lanes' depth, and `--mtp-confidence` stops its chains), `--mtp-confidence` together with `--drafter`, `--policy`, `--precision`, `--prompt-cache-over-cap`, `--slide`, `--learn` and `--learn-conversations`, `--segments` above 1, and a `--context` past the model's window (`0` asks for the model's own). `--snapshot-dir` and `--max-snapshots` take only `none` and `0`.
 
 ## API keys
 

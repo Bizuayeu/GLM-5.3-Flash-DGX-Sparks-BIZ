@@ -48,6 +48,14 @@ cp v3/examples/tp4-rank0.graph.xml ~/glm53-tf3/graph.xml      # TP=4ではrank�
 
 `~/glm53-tf3/rank.env` をこのホストの値に直します：`MASTER`（リンク上のrank 0のアドレス、全rankで同じ）、`NCCL_IB_HCA`（リンクのRDMAデバイス、2本のrail）、`NCCL_IB_GID_INDEX`、`NCCL_SOCKET_IFNAME`。29583が使われていれば `NCCL_PORT` も。exampleは参照機のファイルで、各行が何と測られたかを書いています。このファイルは `bash` が読み込むもので、`docker --env-file` には渡しません。exampleがコメントにしている行は既定を変えます：`PARALLEL`、`CONTEXT`、`VISION`、熱の帯、TP=3ではKVのpage（`TF_KV_PAGES=off` と空の `TF_KV_SHARE=`）は全rankで同じに、`API_KEY_FILE` はrank 0だけで（[設定](docs/configuration.ja.md#rankのファイル)）。自分のTPの既定と違うcheckpointは、全rankのファイルにもう1行です：TP=2でXSFP4なら `CHECKPOINT=/hub/models--Bizuayeu--GLM-5.3-Flash-XSFP4/snapshots/<config/xsfp4.lock.jsonのrevision>`、Jammed XSFP4ならどのTPでも `CHECKPOINT=/hub/models--Bizuayeu--GLM-5.3-Flash-Jammed-XSFP4/snapshots/<config/jammed.lock.jsonのrevision>`。TP=3とTP=4でJammed XSFP4 NZ5を名指す行も同じ形で、[`config/nz5.lock.json`](config/nz5.lock.json) のrevisionのfolderを書きます。3.16.0の受け入れは、そこでは配信していません（[checkpoint](README.ja.md#checkpoint)）。TP=4のexampleは参照機の4台のリング（04 → 05 → 07 → 06 → 04、対角に線なし）のものです：TP=3のNCCLの行に、リングだけを使うこと、rankのgraph、cuMemを入れて初めて使う時につなぐこと、`TF_GLM_PREFILL_REDUCE=gather` を足しています（[NCCL](docs/configuration.ja.md#nccl)）。`tp2-04-05`・`tp2-06-07`・`tp2-04-06`・`tp2-05-07` のexampleは、同じリングを2組の対として配信し、それぞれ自分のclusterのファイルを持ちます。04-05と06-07はそれぞれTP=2で配信し、04-06と05-07は起動しておらず、2組を同時に配信したこともありません。
 
+rankどうしは共有の鍵を互いに示し、エンジンは鍵の無い、複数のホストにまたがるrankを断ります（上流1.3.8から）。1台のホストで1回作ります：
+
+```sh
+(umask 077; head -c 32 /dev/urandom | base64 > ~/glm53-tf3/rank.key)   # rankどうしの鍵、/work/rank.key に
+```
+
+そのホストから、他の機械を通さずにホストどうしのリンクで、他の全ホストのWORKのディレクトリへ写し（`scp -p ~/glm53-tf3/rank.key <そのホストのリンク上のアドレス>:glm53-tf3/`）、各ホストで `chmod 600 ~/glm53-tf3/rank.key` を実行します。全ホストが同じファイルを持ちます。ファイルが無いか、他の利用者に何かのpermissionがあると、`serve.sh` はエンジンの前で止まり、`cluster.sh start` はrankを起動する前に全ホストのものを確かめます。rankのファイルの `TF_RANK_SECRET_FILE` の行は別のファイルを名指します（[設定](docs/configuration.ja.md#rankのファイル)）。`cluster.sh` はそれを確かめません。鍵を替えるときは、全ホストのファイルを置き換えて起動し直します。
+
 エンジンにはホストでのbuildの段がありません。kernelはbinaryの中にあります。
 
 ## 5. 起動
@@ -62,7 +70,7 @@ TP=2とTP=4では大きいrankから起動し、rank 0を最後にします。TP
 
 各rankの起動の行を読みます：
 
-- `[serve.sh]`：TP、rank、`MASTER`、窓（`context`：1048576）、`parallel`（TP=2で4、TP=3とTP=4で8、空の `PARALLEL=` なら `auto`）、リリースの他の設定（`kept`・`prefill-share`・`solo`・`mtp-confidence`・`reserve`、offの物は `unset`。`wire` はTP=3で1、他のTPで0）、`vision`（1、`VISION=0` なら0）、熱の帯、imageのエンジンのcommit、`TF_GLM_MM`（rankのファイルが書かなければ `unset`）、配信するcheckpointのfolder（`checkpoint`）
+- `[serve.sh]`：TP、rank、`MASTER`、窓（`context`：1048576）、`parallel`（TP=2で4、TP=3とTP=4で8、空の `PARALLEL=` なら `auto`）、リリースの他の設定（`kept`・`prefill-share`・`solo`・`mtp-confidence`・`reserve`、offの物は `unset`。`wire` はTP=3で1、他のTPで0）、`vision`（1、`VISION=0` なら0）、rankの鍵のファイル（`rank-key`）、熱の帯、imageのエンジンのcommit、`TF_GLM_MM`（rankのファイルが書かなければ `unset`）、配信するcheckpointのfolder（`checkpoint`）
 - rank 0のloadの行 `[tensorfold] CUDA sm_121 …`：modelのGiB、同時のstream（TP=2で `4 streams at once`、TP=3とTP=4で `8 streams at once`）、それらとエンジン自身のsequenceが取るKVのpage（`taking N pages of 512 rows`）、残りのGiB、`the prompt cache over the pool's pages`
 - 各rankのNCCLの行（`via NET/IB`、rankのファイルの `NCCL_DEBUG` の行で起動時に一度だけ出る）：全接続が `NET/IB` で、socketは無い
 - `serving` の行：modelの名前（rankのファイルで `MODEL_NAME` を設定しなければ `glm-tf`）、`HOST` と `PORT` を設定しなければ `127.0.0.1:8095`、窓

@@ -24,8 +24,9 @@
 
 | 設定 | 既定 | 意味 | rank |
 |---|---|---|---|
-| `MASTER` | なし（必須） | ホストの間のリンク上のrank 0のアドレス。`serve.sh` がエンジンに `NCCL_COMM_ID=MASTER:NCCL_PORT` を渡す | 全rankで同じ |
-| `NCCL_PORT` | `29583` | `NCCL_COMM_ID` のrank 0のport。rank 0のNCCLのbootstrapがここで待ち受ける。rankどうしの生存の線はその次のportを使う | 同じ |
+| `MASTER` | なし（必須） | ホストの間のリンク上のrank 0のアドレス。`serve.sh` がエンジンに `--master MASTER` と `NCCL_COMM_ID=MASTER:NCCL_PORT` を渡す | 全rankで同じ |
+| `NCCL_PORT` | `29583` | `NCCL_COMM_ID` と `--master-port` のrank 0のport。rank 0のNCCLのbootstrapがここで待ち受ける。rankどうしの生存の線はその次のportを使う | 同じ |
+| `TF_RANK_SECRET_FILE` | `/work/rank.key`。空の値は既定になる | rankどうしが共有する鍵（上流1.3.8、#3041）。複数のホストにまたがるrankは、他のどのbyteより先にこれを互いに示し、鍵の無いrankが他のホストにつなぐと起動を断る。ファイルが無いか、groupかotherのpermissionのbitが一つでもあると、`serve.sh` がエンジンの前で止まる（`chmod 600`。`0400` も通る）。エンジンは32 byte未満か4 KiBを超えるものも断る。1回作って全ホストに写す（[手順書 §4](../SETUP.ja.md#4-各ホストのcontainerとrankのファイル)）。`cluster.sh start` は先に全ホストの `WORK/rank.key` を確かめ、別のpathが名指すファイルは見ない | 全rank、全ホストで同じ中身 |
 | `CONTEXT` | `1048576`。空の値は既定になる | 窓（`--context`） | 同じ。起動時に比べる |
 | `PARALLEL` | TP=2で `4`、TP=3とTP=4で `8` | 同時にdecodeする要求（`--parallel`）。空の値は何も渡さず、エンジンは起動時の空きメモリが許すだけ、最大8本のstreamを取る（両TPで受け入れ済み）。入らない数は起動時に断られる | rank 0。全rankのstreamを、rankのうち最も小さい余裕に合わせて決める |
 | `TF_KV_SHARE` | TP=2で `16`、TP=3とTP=4で `32` | KVのpoolのpageの上のprompt cache：保持するpromptをpageのまま持ち、その先のstateをこの数まで、起動の計画のslotに1つずつ持つ。rank 0の読み込みの行がslotの数を言い、入る数が少ない時は、入る数と、`--prompt-cache-gib` で全部入るかを言う。1 streamあたり4 stateを下回ると、動いているstreamどうしが追い出し合うとエンジンが警告する。64を越える値は起動を止める。空の値か `0` はコピーのprompt cache（`--prompt-cache-gib`）に戻す。3.11.xまでは `TF_GLM_KV_SHARE` で、上流1.2.4のエンジンは起動時にこれを断る（#2211） | 同じ |
@@ -43,14 +44,14 @@
 | `TF_HEAT_HIGH`・`TF_HEAT_LOW` | `92`・`88`（°C） | prefillの熱の待ちの帯（[rankの間で比べるもの](#rankの間で比べるもの)）。`serve.sh` は空のものをそのまま渡し、エンジンは片方だけを断るので、待たないときは両方を空にする | 同じ。起動時に比べる |
 | 他の変数 | なし | エンジンにexportされる：[エンジンの環境変数](#エンジンの環境変数)（`TF_GLM_*`・`TF_ROCE*` など）と[NCCLの設定](#nccl) | それぞれによる |
 
-例のファイルは参照機の値を持ち、既定を変える行はcommentにしてあります。ファイルは `bash` が読むので行末のcommentが書け、`docker --env-file` では読めません。`serve.sh` はファイルを読んだ後に引数から `TF_GLM_RANK` と `TF_GLM_WORLD` を設定するので、ファイルではこれらを変えられません。
+例のファイルは参照機の値を持ち、既定を変える行はcommentにしてあります。ファイルは `bash` が読むので行末のcommentが書け、`docker --env-file` では読めません。`serve.sh` はファイルを読んだ後に引数からエンジンにrankの位置（`--tp`・`--rank`）を渡すので、ファイルではこれを変えられません。上流1.4.0からエンジンは `TF_GLM_WORLD` と `TF_GLM_RANK` を断ります。3.16.xまでは `serve.sh` がこれらを設定していました。ファイルがこれらを設定すると起動が止まります。
 
 ## serve.shが固定するもの
 
 - `--max-tokens 32768`：`max_tokens` を指定しない要求の応答の上限、推論を含む（エンジン自身の既定は4,096）。
 - `--no-update-check`：このエンジンはflagを受け取り、何もしません。
-- `NCCL_COMM_ID`・`TF_GLM_RANK`・`TF_GLM_WORLD` を、引数とrankのファイルから。
-- 窓・effort・stream・vision tower・checkpoint・wireの設定を、上のとおりリリースのファイルとrankのファイルから。2・3・4以外のTP、その外のrank、`CHECKPOINT` の無いリリースのファイル、ホストに無いcheckpointのfolderは、エンジンが起動する前に `serve.sh` を止めます。
+- `--tp`・`--rank`・`--master`・`--master-port` と `NCCL_COMM_ID` を、引数とrankのファイルの `MASTER` と `NCCL_PORT` から。
+- 窓・effort・stream・vision tower・checkpoint・wireの設定を、上のとおりリリースのファイルとrankのファイルから。2・3・4以外のTP、その外のrank、`CHECKPOINT` の無いリリースのファイル、ホストに無いcheckpointのfolder、無いか他の利用者に開いたrankの鍵は、エンジンが起動する前に `serve.sh` を止めます。
 
 `TP RANK RANK_ENV` の後の引数（`cluster.sh` からはlabelの後）はこれらの後ろに付くので、もう一度与えた値のflagは後の値になり（`CONTEXT` より `--context 131072`）、`--api-key` と `--alias` は一覧に加わります。`cluster.sh` はそれらを一つずつSSHと `bash -c` に向けてquoteするので、空白やquoteを含む引数も一つのまま届きます。
 
@@ -80,7 +81,7 @@ labelの後に付けられるflagと、エンジンの既定です。「比べ�
 
 エンジンの他のflag（`--record`・`--compact-*`・`--recall*`・`--cortheon`・`--dashboard` と `--help` の残り）は、3.x系では回していません。
 
-このbuildが扱わないflagは、parserが起動時に全rankを止めます：`--tp`・`--rank`・`--master`・`--master-port`（rankは `TF_GLM_RANK` と `TF_GLM_WORLD` から決まる）、`--speed-up`・`--checkpoint-slots`・`--kv-dtype`・`--prefill-fp8`・`--spill-gib`・`--lane-kernels`・`--vision-offload` と、Pythonのエンジンの他のflagです。CUDAのGLMは起動時に、`--mtp-drafts`（MTPのheadはlaneの深さまでdraftし、その連なりを止めるのは `--mtp-confidence`）、`--drafter` と一緒の `--mtp-confidence`、`--policy`・`--precision`・`--prompt-cache-over-cap`・`--slide`、`--learn` と `--learn-conversations`、1より大きい `--segments`、モデルの窓を越える `--context`（`0` はモデル自身の窓を求める）を断ります。`--snapshot-dir` と `--max-snapshots` は `none` と `0` だけを受けます。
+このbuildが扱わないflagは、parserが起動時に全rankを止めます：`--speed-up`・`--checkpoint-slots`・`--kv-dtype`・`--prefill-fp8`・`--spill-gib`・`--lane-kernels`・`--vision-offload` と、Pythonのエンジンの他のflagです。CUDAのGLMは起動時に、`--mtp-drafts`（MTPのheadはlaneの深さまでdraftし、その連なりを止めるのは `--mtp-confidence`）、`--drafter` と一緒の `--mtp-confidence`、`--policy`・`--precision`・`--prompt-cache-over-cap`・`--slide`、`--learn` と `--learn-conversations`、1より大きい `--segments`、モデルの窓を越える `--context`（`0` はモデル自身の窓を求める）を断ります。`--snapshot-dir` と `--max-snapshots` は `none` と `0` だけを受けます。
 
 ## APIのkey
 
