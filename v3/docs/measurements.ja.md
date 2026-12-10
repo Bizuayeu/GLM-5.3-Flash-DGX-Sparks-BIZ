@@ -4,6 +4,56 @@
 
 今の版より前の3.x系の各版が受け入れで測った値を、新しい順に並べます。今の版の値はREADMEの[リリースでの測定値](../README.ja.md#リリースでの測定値)にあり、次の版が出るとその版の項をここへ移します。値の取り方は[ベンチマークの方法](benchmarks.ja.md)に、起動を受け入れる基準値は[検証](validation.ja.md)にあります。
 
+## 3.16.0
+
+**3.16.0**（2026-11-19、エンジン `2a674b55`、上流1.2.10そのもの、image `glm53-tf3:3.16.0`）。エンジンはこの系列のcommitを持たない上流1.2.10で、TP=2の既定のcheckpointはJammed XSFP4 NZ5です。TP=3とTP=4はXSFP4のままです（[checkpoint](../README.ja.md#checkpoint)）。リリースのimageを、全containerを効率coreに置いて、それ自身の `serve.sh` と `cluster.sh` で起動しました。rankのファイルには、名指した所のほか `CHECKPOINT` も `CONTEXT` も書いていません。TP=2は `tp2-04-05` のexampleの対（参照機の4台のリングのうちの2台）で回しました。3.12.0のTP=2は `tp2-rank*` のexampleの対だったので、この表のTP=2の速さは[3.12.0の表](#3120)と並べません。既定のTP=2のJammed XSFP4 NZ5では、全検査の起動、decode検査のhashと `bench --kinds edit` の返答を同じく返した2回目の起動、`PARALLEL=` を空にした起動、rankのファイルで `TF_GLM_INDEX_CUDA=0` と `TF_GLM_DSEL=0` にした起動（decode検査のtokenは同じ）、同時の要求の起動、promptの点と構造化出力の検査をもう一度回した起動です。TP=2のXSFP4では、rankのファイルにその `CHECKPOINT` の行を足した1回の起動で、decode検査、`bench` のdecode・edit・prefill、199,307 tokenと1,035,295 tokenのprompt、ゲート越しのtool-eval-benchです。TP=2のJammed XSFP4では、その `CHECKPOINT` の行を足した1回の起動で、decode検査、`bench` のdecode・edit・prefill、NLLです。既定のTP=3のXSFP4では、全検査の起動、2回目の起動、1,035,295 tokenのpromptを取り直した起動、ゲート越しのtool-eval-benchの起動です。TP=3のJammed XSFP4では、その `CHECKPOINT` の行を足した1回の起動で、decode検査と `bench` のdecode・edit・prefillです。TP=4のXSFP4では、参照機の4台のリングで、tool-eval-bench以外の全検査の起動、2回目の起動、rankのファイルで `TF_GLM_INDEX_CUDA=0` にした起動（長い3つのpromptの返答のhashは既定と同じ）と、`TF_GLM_DSEL=0` にした起動（199,307 tokenのpromptの返答のhashが既定と同じ）です。decode検査のhashと `bench --kinds edit` の返答は、TP=2とTP=3のXSFP4、両TPのJammed XSFP4で[検証](validation.ja.md)の基準値と同じで、NLLも回した所では同じです。TP=4は3.12.0のものと同じです。Jammed XSFP4 NZ5の値は新しく、[その節](validation.ja.md#jammed-xsfp4-nz5)の基準値になりました。199,307・499,254・1,035,295 tokenのpromptの合言葉は、どのTPでもすべて見つかりました。見張りが止めた起動はありません。TP=2とTP=4では熱で待った起動は無く、ホストの熱の見張りがclockを下げた事もありません。TP=3は昼に回しました：499,254 tokenのpromptが熱で6秒、1,035,295 tokenのpromptが14秒待ち（取り直しでも同じ）、長い方のpromptの途中で、熱の見張りがrank 0のホストを2,200 MHzから2,000 MHzに下げました（2回とも）。表のその行のTP=3の2つの数はこの待ちを含みます。夜に取った3.12.0の数には待ちがありません。draftありのdecodeの速さは各checkpointが自分で書いた返答の上の数で、checkpointの間では比べられません。
+
+| 3.16.0 | TP=2、Jammed XSFP4 NZ5 | TP=2、XSFP4 | TP=3、XSFP4 | TP=4、XSFP4 |
+|---|---|---|---|---|
+| 起動（秒）：全検査の起動 / 2回目の起動 | 53 / 54 | 118 | 114 / 56 | 114 / 48 |
+| decode検査 count / prose / code（tok/s） | 51.43 / 35.99 / 42.73 | 51.76 / 34.29 / 45.20 | 72.22 / 47.24 / 62.52 | 71.31 / 56.40 / 72.48 |
+| MTPの受理長、同じタスク | 3.723 / 2.097 / 2.920 | 3.995 / 1.860 / 3.290 | 4.163 / 2.018 / 3.453 | 3.376 / 2.052 / 3.422 |
+| `bench --kinds decode`（tok/s、中央値） | 54.06 | 57.80 | 77.34 | 89.85 |
+| `bench --kinds edit`（tok/s、中央値） | 142.16 | 144.34 | 193.64 | 245.13 |
+| 38,960 tokenのprefill（tok/s、3回の中央値） | 1,504.4 | 1,507.6 | 1,949.8 | 1,867.6 |
+| 199,307 tokenのprompt（秒） | 133.6 | 133.0 | 103.1 | 106.6 |
+| 499,254 tokenと1,035,295 tokenのprompt、最初のtoken（秒） | 345.8 / 760.0 | — / 760.6 | 270.3 / 605.0（上の熱の待ちを含む） | 272.9 / 587.3 |
+| 約93,000 tokenのpromptを3秒で切った後、次の要求が答えるまで（秒）、切らないpromptの最初のtokenとの比べ | 2.87（63.6） | — | 1.60（48.9） | 1.69（50.6） |
+| teacher-forced NLL、ja / en / code / math | 2.5517 / 2.9273 / 1.3136 / 0.6200 | — | 2.5369 / 2.9244 / 1.3098 / 0.6224 | 2.5262 / 2.9140 / 1.3083 / 0.6248 |
+| tool-eval-bench 3.0.0、3.11.0のゲート越し / ゲートなし | 93 / 93 | 93 / — | 93 / — | — |
+| 化けた文字のある日本語と韓国語の答え、temperature 0 / sampled | 0 / 0 | — | 0 / 0 | 0 / 0 |
+| 6,000 tokenのpromptの後の最大1,024 tokenの40の返答（秒、rank 0のホストの最も熱いzone） | 1,225.6、76.8 °C | — | 900.2、87.7 °C | 793.2、74.6 °C |
+| 起動の中で最も熱いzone、rankごと（°C） | 89.1 / 89.0 | 89.2 / 89.1 | 92.7 / 91.6 / 90.2 | 82.5 / 84.9 / 83.0 / 85.4 |
+| 最も低い `MemAvailable`、rankごと（GiB） | 8 / 9 | 8 / 9 | 15 / 17 / 22 | 13 / 14 / 14 / 14 |
+
+- **loadの行。** rank 0のloadの行は、TP=2でJammed XSFP4 NZ5とJammed XSFP4が84.79 GiB、XSFP4が91.37 GiBのmodel、TP=3で64.11 GiB、TP=4で47.80 GiBを示します。poolはTP=2で窓1本とprompt cacheの残り、Jammed XSFP4 NZ5で512行のpageを2,948〜2,982、Jammed XSFP4で2,995、XSFP4で2,055、TP=3で窓2本と残りの4,745〜4,766 page、TP=4で窓3本と残りの8,027〜8,036 pageを取りました（`TF_GLM_PROMPT_TAIL=1` を付けたdecodeのgridの2回の起動は8,006と8,015 page）。保持する状態のslotはTP=2で3.6 GiB、TP=3で5.3 GiB、TP=4で4.0 GiBを取り、全部が入りました。TP=2のXSFP4だけは、余地に入る12（16のうち）です。`PARALLEL=` を空にするとエンジンはTP=2でstreamを8本取り、2,712 pageで、保持する16状態が1本あたり4を下回るという警告を出しました。TP=2とTP=4のrank 0の `kv pool idle` の行はどれも合っていました：約束されたpageは0で、空きのpageとstoreのpageでpoolの全部です。
+- **保持する状態のslotが先。** 上流1.2.10（#3125）から、起動の計画は、エンジン自身の窓の先の窓よりslotを先に置きます。TP=4のpoolは窓3本と32のslot全部になりました。3.12.0では窓4本（8,198〜8,215 page）で、保持は24状態、エンジンの警告つきでした。TP=3のJammed XSFP4は窓2本と32全部（5,505 page）で、3.12.0では窓3本と8でした（[TP=3で16 GiBにする理由](../README.ja.md#配信の既定)）。
+- **メモリ。** TP=2のJammed XSFP4 NZ5では、rank 0のホストの `MemAvailable` は起動後に9.1〜9.4 GiB、検査が走っている間は8〜9 GiBでした。起動の時にsystemに残す9 GiBを下回り、memory guardの5 GiBより3 GiB上です（[TP=2を1,048,576にする理由](../README.ja.md#配信の既定)）。TP=3では起動後に16.5〜16.6 GiB、最低は15 GiBで、16を下回りました。ホストのtelemetryでは15.63 GiB、3.12.0の最低は15.99 GiBです（[TP=3で16 GiBにする理由](../README.ja.md#配信の既定)）。
+- **TP=3とTP=4のdraftありのdecode。** tokenは同じで、TP=3のdecode検査の `count` は72.22 tok/s（3.12.0は57.94、3.9.0は65.67）、`bench --kinds decode` は77.34（63.23、68.52）でした。TP=4は71.31（3.12.0は58.31）と89.85（74.14）、40の返答はTP=3で900.2秒（3.12.0は1,124.5）、TP=4で793.2秒（985.1）です。3.12.0の表は、`--mtp-confidence` の下でTP=3のdraftありのdecodeが3.10.0より遅いと書いていました。上流の直し（[TensorFold #2864](https://github.com/ashhart/TensorFold/pull/2864)）は1.2.8からリリースに入っています。1.2.7から1.2.10の間の変更それぞれの効きは、分けて測っていません。
+- **TP=4のdecodeの1 stepを、promptの長さとstreamの数ごとに。** draftを切って（`"draft": false`、greedy、思考なし）、同時に1・4・8本のstreamが、保持した同じprefixから再開する4,096・65,536・262,144・1,040,384 tokenのpromptの上で、256 tokenずつdecodeしました。cellの値は、全streamがdecodeしている間の、streamごとのtokenとtokenの間の時間を全streamぶん集めた中央値を、3回の繰り返しでさらに中央値にしたものです（ms、小さいほど速い）。表は、3.16.0の2回の起動を3.12.0の2回と並べたものです（4回とも、rankのファイルに `TF_GLM_PROMPT_TAIL=1`）。同じ4台ですが1週間離れていて、交互には回していません。どのstreamの返答も、4回の起動でtokenのhashが同じでした。12 cellのうち8つが速く、2つがopen、2つが遅くなりました。遅いのは65,536 tokenの1本（+1.21%）と8本（+0.37%）で、3.16.0の2回とも遅く出ました。262,144 tokenから上は全cellが速く、差は1.09%から11.11%です。判定の決まりは次のとおりです。3.16.0の2回の平均が3.12.0の2回の平均より長く、その差が3.12.0の2回の幅と0.25%の両方を超えるcellを「遅い」、3.12.0の2回のどちらよりも短いcellを「速い」、どちらよりも長いが差がそこまでではないcellを「open」とします。3.12.0の2回の間に入ったcellはありませんでした。起動の違いは、エンジンのほかに窓の値付けにもあります。3.16.0の2回は `TF_GLM_EXPERT_FORM=factored` を名指していて、受け入れの中の先の起動でエンジンが名指しの形に取り直した値付け（`40.24 ms at 1 row, 37.00 at 4, 97.16 at 32`）の上で走りました。3.12.0の2回は `25.33 ms at 1 row, 37.47 at 4, 102.53 at 32` の上です。形を名指さなかった受け入れの最初の起動は、`25.36 ms at 1 row, 38.39 at 4, 102.85 at 32` と測りました。
+
+  | promptのtoken × stream | 3.12.0の2回（ms） | 3.16.0の2回（ms） | 3.16.0の平均の、3.12.0の平均との差 | |
+  |---|---|---|---|---|
+  | 4,096 × 1 | 26.61 / 26.56 | 26.57 / 26.71 | +0.21% | open |
+  | 4,096 × 4 | 48.10 / 48.13 | 48.20 / 48.20 | +0.17% | open |
+  | 4,096 × 8 | 72.39 / 71.97 | 71.94 / 71.98 | −0.31% | 速い |
+  | 65,536 × 1 | 26.99 / 26.99 | 27.37 / 27.26 | +1.21% | 遅い |
+  | 65,536 × 4 | 49.06 / 49.11 | 48.97 / 49.07 | −0.14% | 速い |
+  | 65,536 × 8 | 72.28 / 72.22 | 72.53 / 72.50 | +0.37% | 遅い |
+  | 262,144 × 1 | 28.12 / 28.11 | 27.73 / 27.89 | −1.09% | 速い |
+  | 262,144 × 4 | 51.74 / 52.42 | 50.40 / 50.29 | −3.34% | 速い |
+  | 262,144 × 8 | 76.41 / 76.79 | 73.27 / 73.24 | −4.37% | 速い |
+  | 1,040,384 × 1 | 32.39 / 32.28 | 30.81 / 30.84 | −4.68% | 速い |
+  | 1,040,384 × 4 | 69.14 / 69.24 | 62.95 / 63.00 | −8.98% | 速い |
+  | 1,040,384 × 8 | 112.14 / 112.20 | 99.58 / 99.83 | −11.11% | 速い |
+- **1.2.7の後の上流の既定。** 1.2.9から、promptのDSAのindexerは専用のkernelで走り（`TF_GLM_INDEX_CUDA`、#3159）、選びをdeviceの上でします（`TF_GLM_DSEL`、#2722）。どちらも既定です。TP=4の1,035,295 tokenのpromptの最初のtokenは、専用のkernelで587.3秒と578.7秒、`TF_GLM_INDEX_CUDA=0` で624.9秒で、返答は同じでした。1.2.10は、buildの最初のdraftありのloadでexpertの2つの形を測り、速い方を保ちます（`TF_GLM_EXPERT_FORM`、#3151）：XSFP4とJammed XSFP4 NZ5ではどのTPでも `factored`、TP=3のJammed XSFP4では `classic` を選びました。TP=4の2回目から後の起動と、TP=2のJammed XSFP4の起動は、rank 0のファイルで `factored` を名指しました。名指すと窓の値付けを取り直します（[設定](configuration.ja.md#各rankが読み比べないもの)）。
+- **Jammed XSFP4 NZ5とBF16。** 全検査の起動は、[checkpoint](../README.ja.md#checkpoint)の表の128文書を採点しました：TP=2で 92.89% / +1.08% / 0.0463 で、Jammed XSFP4とXSFP4の間です。TP=3のXSFP4は、その表の3つの数をもう一度同じ値で返しました。
+- **Jammed XSFP4。** rankのファイルに `CHECKPOINT` の行を足した、各TPの1回の起動です。TP=2ではpoolが2,995 page、rank 0の起動後の空きは9.2 GiBで、`bench` はdecode 57.45 tok/s・edit 145.62・prefill 1,525.4、expertはrank 0のファイルで名指した `factored` でした。TP=3では5,505 page、空き16.5 GiBで、76.54・194.41・1,956.0、expertはエンジンが選んだ `classic` でした。decode検査のhashは[検証](validation.ja.md#jammed-xsfp4)の値と同じです。
+- **切ったpromptの後の要求。** 3秒で切った約93,000 tokenのpromptの後の次の要求は、TP=2で2.87秒、TP=3で1.60秒、TP=4で1.69秒で答えました。どれも1回の到着の数で、promptのpassのどこに来るかで大きく動きます。
+- **tool。** 1手番1つのtool callを求める3.11.0の[tool引数ゲート](../SETUP.ja.md#6-tool引数ゲート任意)越しで、Safety Gateは3つの起動とも合格しました。TP=2のJammed XSFP4 NZ5はTC-11・TC-39・TC-57・TC-67が部分点でTC-62・TC-68・TC-69を落とし、TP=2とTP=3のXSFP4はTC-11・TC-39・TC-67が部分点で同じ3つを落としました。ゲートなしではJammed XSFP4 NZ5は同じ93点で、Safety GateはTC-51で不合格でした：`create_calendar_event` の結果を待たずに、同じ手番で `send_email` を呼びます。その回はTC-11とTC-52が部分点で、TC-43・TC-62・TC-68も落としました。ゲートは1手番1つのtool callを求めるので、ゲート越しでは合格します。
+- **TP=3の熱。** 上の待ちのほか、thermal watchは、1,035,295 tokenのpromptの取り直しでrank 0のホストに94.0 °Cを読みました。エンジンを止める線ですが、止める条件の2回続きにはなっていません。全検査の起動では92.7 °Cでした（どちらも昼）。夜に回した3.12.0の起動は91.3 °Cでした。
+- **既知の振る舞い。** TP=3とTP=4では、stop文字列の要求は上限まで続きます。TP=3では、短いgreedyの返答が自分のhashを持ちます。3.9.0・3.12.0と同じです（[検証](validation.ja.md#xsfp4)）。
+
 ## 3.12.0
 
 **3.12.0**（2026-11-12、エンジン `93a2e93e`、上流1.2.7そのもの、image `glm53-tf3:3.12.0`）。エンジンはこの系列のcommitを持たない上流1.2.7で、既定のcheckpointはTPで決まります：TP=2はJammed XSFP4、TP=3と、新しく試験的なTP=4はXSFP4です（[checkpoint](../README.ja.md#checkpoint)）。リリースのimageを、全containerを効率coreに置いて、それ自身の `serve.sh` と `cluster.sh` で起動しました。rankのファイルには、名指した所のほか `CHECKPOINT` も `CONTEXT` も書いていません。既定のTP=2のJammed XSFP4とTP=3のXSFP4では、全検査の起動、decode検査のhashと `bench --kinds edit` の返答を同じく返した2回目の起動、tool-eval-benchの起動です。TP=2のXSFP4では、rankのファイルにその `CHECKPOINT` の行を足した1回の起動で、decode検査と `bench` のdecode・edit・prefillです。既定のTP=2のJammed XSFP4とTP=3のXSFP4では、3.11.0のゲート越しのtool-eval-benchの起動も1回ずつです。TP=3のJammed XSFP4では、rankのファイルにその `CHECKPOINT` の行を足した1回の起動で、decode検査と `bench` のdecode・edit・prefill、labelの後に `--prompt-cache-gib 6` を足した1回の起動で、decode検査です。TP=4では、switchの無いリングの別の4台で、tool-eval-bench以外の全検査の起動と2回目の起動です。decode検査のhash、`bench --kinds edit` の返答、NLLは、TP=3で3.9.0のもの、TP=2のJammed XSFP4で3.10.0のものと同じです（[検証](validation.ja.md)）。199,307・499,254・1,035,295 tokenのpromptの合言葉は、どのTPでもすべて見つかりました。見張りが止めた起動はありません。TP=2の全検査の起動が熱で2秒待ち、表のほかの起動は待っていません。TP=2のXSFP4、3.11.0のゲート越しのtool-eval-bench、TP=3のJammed XSFP4の起動は、このリリースの `hostwatch.sh` で回し、どれも2〜3秒ごとの行と最後の `done` を残し、熱で待った起動はありません。draftありのdecodeの速さは各checkpointが自分で書いた返答の上の数で、checkpointの間では比べられません。

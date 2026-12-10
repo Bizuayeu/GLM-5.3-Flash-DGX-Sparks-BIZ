@@ -16,12 +16,12 @@ TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` の
 - 1.3.8から、rankどうしの接続はどれも最初のbyteの前に共有の鍵を示し、複数のホストにまたがるrankはその鍵が要ります（[TensorFold #3041](https://github.com/ashhart/TensorFold/pull/3041)）。ここのgroupはどれもホストにまたがるので、全ホストが鍵を持ちます（下記）。
 - 1.3.5から、rankは `--tp`・`--rank`・`--master`・`--master-port` で置かれ（#2919）、1.4.0からエンジンは、3.16.xまで `serve.sh` がexportしていた `TF_GLM_RANK` と `TF_GLM_WORLD` を断ります。
 - 3.16.0の時点でopenだった、この系列のpull requestは上流自身のものになりました：#3249は1.3.2で、expertの2つの形を、測るdecodeの窓の幅ごとに測って速い方を残します（`factored` が1%より大きく速くなければ `classic`。`TF_GLM_EXPERT_FORM` は今も全ての幅に1つの形を名指します）。#3543は1.3.3で、試験だけです。`NVFP4_NZ5` のkernelの契約の埋め値に+5のcodeを入れ、kernelは変えません。#3333は1.4.2で、`TF_GLM_COPY_SHARE` です（下記）。
-- ⟦3.17.0: 1.2.10から1.4.2への移行が、TPごとに3.16.0に対してprefillとdecodeに与えたもの。写しのonとoff⟧。
+- 3.16.0の受け入れと同じホストで、38,960 tokenのpromptはTP=2・TP=3・TP=4で1,504.4・1,949.8・1,867.6に対して1,525.9・2,014.8・1,887.8 tok/s（1回ずつの起動）、長いpromptはTP=2とTP=4で3.16.0の時間の1.5%以内、TP=4ではdraftを切ったdecodeの1 stepが、promptの長さとstreamの数の12 cell全部で0.96〜4.87%速くなりました（tokenは同じ）。draftありのdecodeは3.16.0のエンジンと並べません（[リリースでの測定値](README.ja.md#リリースでの測定値)）。1.2.10から1.4.2の間の変更それぞれの効きは、分けて測っていません。
 
 ### Serving defaults
 
-- `config/tp2.env`・`tp3.env`・`tp4.env` は `TF_GLM_INDEX_NAN=1` を設定します：索引のscoreのkernelがNaNの内積を、上流の既定のように0にせずNaNのまま残し、有限のscoreはどれも同じbitを返します（上流1.4.2、そこでの既定はoff）。⟦3.17.0: 受け入れがこれで測ったもの⟧。
-- `TF_GLM_COPIES=0` と `TF_GLM_COPY_SHARE=0` を、上流自身の値として、rankのファイルが一緒に返せる行で書きます。受け入れは初め3つのswitchをonで回し、全てoffに対して、`MTP_CONFIDENCE=0.5` のTP=3とTP=4で1本のstreamのdecodeが19〜20%遅くなりました（tokenは同じ）。TP=3で1つのswitchを1つの起動で切り分けると、元は `TF_GLM_COPIES` でした（⟦3.17.0: 上流のissue⟧）。⟦3.17.0: リリースのimageでの、TPごとの写しのonとoff⟧。onでは、会話の根と文脈の写しをdraftとして出し、targetがMTP headのdraftと同じく確かめ（#2146）、draftがoffなら写しもありません。`TF_GLM_COPY_SHARE=1` は、共有のroundの写しを、そのstreamのroundの行の取り分まで伸ばします（[TensorFold #3333](https://github.com/ashhart/TensorFold/pull/3333)、この系列のもの）。エンジンは `TF_GLM_COPIES=1` 無しの `TF_GLM_COPY_SHARE=1` を断るので、**写しをonにするrankのファイル**は両方を `1` にします。
+- `config/tp2.env`・`tp3.env`・`tp4.env` は `TF_GLM_INDEX_NAN=1` を設定します：索引のscoreのkernelがNaNの内積を、上流の既定のように0にせずNaNのまま残し、有限のscoreはどれも同じbitを返します（上流1.4.2、そこでの既定はoff）。3つともoffの起動と1回ずつ並べると、どのTPでもdecode検査のhash、`bench --kinds edit` の返答、同時のgreedyの返答が同じで、expertの形と窓の値付けが同じ起動どうしでは `bench --kinds decode` が2%以内でした。
+- `TF_GLM_COPIES=0` と `TF_GLM_COPY_SHARE=0` を、上流自身の値として、rankのファイルが一緒に返せる行で書きます。受け入れは初め3つのswitchをonで回し、全てoffに対して、`MTP_CONFIDENCE=0.5` のTP=3とTP=4で1本のstreamのdecodeが19〜20%遅くなりました（tokenは同じ）。TP=3で1つのswitchを1つの起動で切り分けると、元は `TF_GLM_COPIES` でした（⟦3.17.0: 上流のissue⟧）。リリースのimageで写しをonにすると、tokenは同じまま、1本のstreamがTP=3で18.6%、TP=4で18.9%遅く（`bench --kinds decode`、79.50に対して64.69、94.03に対して76.27 tok/s）、`MTP_CONFIDENCE` の無いTP=2では55.80と56.29に対して54.93で、`bench --kinds edit` は写しありの方が1.3〜5.7%速くなりました。onでは、会話の根と文脈の写しをdraftとして出し、targetがMTP headのdraftと同じく確かめ（#2146）、draftがoffなら写しもありません。`TF_GLM_COPY_SHARE=1` は、共有のroundの写しを、そのstreamのroundの行の取り分まで伸ばします（[TensorFold #3333](https://github.com/ashhart/TensorFold/pull/3333)、この系列のもの）。エンジンは `TF_GLM_COPIES=1` 無しの `TF_GLM_COPY_SHARE=1` を断るので、**写しをonにするrankのファイル**は両方を `1` にします。
 - 全rankのファイルの `TF_GLM_INDEX_NAN=0` がNaNのscoreを切り、写しの2行の `1` が写しをonにします（[設定](docs/configuration.ja.md#rankのファイル)）。空を含むほかの値は `serve.sh` を起動で止めます。リリースのファイルの他の値は3.16.0のままです（[配信の既定](README.ja.md#配信の既定)、[決定](docs/decisions.ja.md#エンジン)）。
 
 ### Image and launch
@@ -33,14 +33,16 @@ TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` の
 
 ### Documentation
 
-- READMEの状況・エンジン・配信の既定は3.17.0のもので、3つのswitchの行と段落が入りました。⟦3.17.0: リリースでの測定値、checkpointの表、検証の基準値、3.16.0の測定値の段の移し先⟧。
+- READMEの状況・エンジン・配信の既定は3.17.0のもので、3つのswitchの行と段落が入りました。[リリースでの測定値](README.ja.md#リリースでの測定値)はTP=2・TP=3・TP=4の3.17.0のもので、switchの起動とKVのpageの上のFP8のlatent cacheの起動が入り、3.16.0の測定値の段は[測定値](docs/measurements.ja.md#3160)へ移しました。checkpointの表は3.16.0のままで、リリースはそのmodelを同じく読みました。
+- [検証](docs/validation.ja.md)のTP=3のprefillとdecode、メモリと温度の基準値は3.17.0のもので、Jammed XSFP4 NZ5の値もhash・編集の返答・NLL（3.17.0が同じ値を返した）のほかは3.17.0のものです。同時の要求はstreamごとに別のpromptを送ります。上流のエンジンは1.3.xから、同じpromptの要求に最初のfillを分け合わせるからです。3.17.0の受け入れが取り直さなかったJammed XSFP4のTP=2の値は、ページから外しました。
+- READMEの制限と[チートシート](docs/cheatsheet.ja.md#tp2のfp8のlatent-cache)に、FP8のlatent cacheは `TF_KV_PAGES=on` でpoolのpageに載り（上流1.4.2、#6250）、それが無ければstreamごとに窓を持つことを、README・[設定](docs/configuration.ja.md#rankのファイル)・チートシートに、空の `PARALLEL=` がTP=2で28本のstreamを取り、保持する状態の場所が残らなかったことを書きました。
 - READMEのpoolの大きさの段落は、上流のv1.4.2の `docs/api.md` を引きます（[TensorFold #4079](https://github.com/ashhart/TensorFold/pull/4079)、この系列のもの）：unified memoryでは、余地はホストがまだ落ち着く間に1回読まれるので、同じ設定の起動の間でpoolのpage数が数十違うことがあります。
 - 手順書 §4がrankどうしの鍵を作って写し、quick startにその行が入りました。[設定](docs/configuration.ja.md)は `TF_RANK_SECRET_FILE`、3つのswitch、`serve.sh` が渡すflagを名指し、`TF_GLM_EXPERT_FORM` の測りが窓の幅ごとだと書きます。[決定](docs/decisions.ja.md)には3つのswitchと鍵の行が入り、付いていく上流のリリースに1.4.2が入りました。[運用](docs/operations.ja.md#新しいimageへ移る)は、このimageへ移る前に鍵を作ります。
 - README・手順書・運用のコマンドは `glm53-tf3:3.17.0` をbuildして名指します。
 
 ### Accepted
 
-⟦3.17.0: 日付、image、TPとcheckpointごとの起動、decode検査のhashと編集の返答、合言葉、NLL、tool-eval-bench、`mojibake`、見張りと熱⟧。
+2026-12-10の夜に参照機で、リリースのimage（`glm53-tf3:3.17.0`、`sha256:0aa5348a25cbddba3f3134574337c0c90a9568ae6ca977a35657a0605263677d`）をそれ自身の `serve.sh` と `cluster.sh` で、全containerを効率coreに置き、rankのファイルには起動ごとの行のほか何も書かずに起動しました。TP=2は3.16.0と同じく `tp2-04-05` のexampleの対で回しました。各TPの既定のcheckpoint（TP=2はJammed XSFP4 NZ5、TP=3とTP=4はXSFP4）で、リリースのファイルの2回の起動が3.16.0のdecode検査のhashと `bench --kinds edit` の返答を、1回目がNLLを返し（TP=2とTP=3では基準値）、199,307・499,254・1,035,295 tokenのpromptの合言葉はすべて見つかり、`mojibake` は化けた文字を見つけませんでした。3つのswitchをoffにした起動と写しをonにした起動は、同じhash・編集の返答・同時のgreedyの返答を返しました。3.11.0のtool引数ゲート越しのtool-eval-bench 3.1.0は、TP=2で93、TP=3で94、Safety Gateは合格でした。TP=4では、draftを切ったdecodeの1 stepが12 cell全部で3.16.0より速くなりました（[リリースでの測定値](README.ja.md#リリースでの測定値)）。見張りが止めた起動はありません。TP=3では499,254 tokenと1,035,295 tokenのpromptが熱で2秒と10秒待ち、長い方の途中でホストの熱の見張りがrank 0のホストを2,200 MHzから2,000 MHzに下げました。TP=2とTP=4は待っていません。
 
 ### Not in 3.17.0
 

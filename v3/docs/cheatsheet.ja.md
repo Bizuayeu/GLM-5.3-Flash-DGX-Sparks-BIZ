@@ -40,7 +40,13 @@ v3/scripts/cluster.sh state/cluster.tp2-06-07.env start pair-b
 
 ## TP=2のFP8のlatent cache
 
-エンジンの選べるFP8のlatent cacheは、GiBあたり約2倍の窓を持ちます。TP=2でXSFP4とvision towerで一度試しました：1本のstreamが1,048,576 tokenの窓に収まり、prefillは約5%長く、decode検査のtokenはBF16のものと違いました。受け入れの外で、上流はその確かめを保留としています（[制限](../README.ja.md#制限)）。streamごとに窓を持つので、1本のstreamでshareなしにします。両方のrankのファイルに `PARALLEL=1` と空の `TF_KV_SHARE=` を書き、次のとおり：
+エンジンの選べるFP8のlatent cacheは、GiBあたり約2倍の窓を持ちます。受け入れの既定の外で、上流はその確かめを保留としています（[制限](../README.ja.md#制限)）。上流1.4.2からは、両方のrankのファイルに `TF_KV_PAGES=on` を書くとpoolのpageに載り、リリースのstreamと保持する状態のままで動きます：3.17.0の受け入れのJammed XSFP4 NZ5では、poolに1,048,576 tokenの窓2本分のpageが入り、199,307 tokenのpromptが8.6%長くかかり、decode検査のtokenはBF16のものと違いました（[リリースでの測定値](../README.ja.md#リリースでの測定値)）。その行が無い（`TF_KV_PAGES` が無いか `auto`）と、streamごとに窓を持つので、1本のstreamでshareなし、両方のrankのファイルに `PARALLEL=1` と空の `TF_KV_SHARE=` にします：この形でTP=2でXSFP4を一度試し、1本のstreamが1,048,576 tokenの窓に収まり、prefillは約5%長くかかりました。pageの形では、両方のrankのファイルに：
+
+```sh
+TF_KV_PAGES=on
+```
+
+次のとおり：
 
 ```sh
 v3/scripts/cluster.sh state/cluster.env start fp8 --kv-cache fp8
@@ -48,7 +54,7 @@ v3/scripts/cluster.sh state/cluster.env start fp8 --kv-cache fp8
 
 ## 同時の要求を減らす、増やす
 
-リリースは同時にTP=2で4本、TP=3とTP=4で8本の要求を配信します。空の `PARALLEL=` はエンジンに収まるだけを取らせ、受け入れはこれも走らせました。他の数は受け入れの外で、`TF_KV_SHARE` は1 streamあたり4 state以上にします（[設定](configuration.ja.md#rankのファイル)）：
+リリースは同時にTP=2で4本、TP=3とTP=4で8本の要求を配信します。空の `PARALLEL=` はエンジンに収まるだけを取らせ、受け入れはこれも走らせました（3.17.0ではTP=2で28本で、保持する状態の場所は残らなかった）。他の数は受け入れの外で、`TF_KV_SHARE` は1 streamあたり4 state以上にします（[設定](configuration.ja.md#rankのファイル)）：
 
 ```sh
 PARALLEL=2

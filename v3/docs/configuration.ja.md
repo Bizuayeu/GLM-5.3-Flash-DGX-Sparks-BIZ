@@ -28,7 +28,7 @@
 | `NCCL_PORT` | `29583` | `NCCL_COMM_ID` と `--master-port` のrank 0のport。rank 0のNCCLのbootstrapがここで待ち受ける。rankどうしの生存の線はその次のportを使う | 同じ |
 | `TF_RANK_SECRET_FILE` | `/work/rank.key`。空の値は既定になる | rankどうしが共有する鍵（上流1.3.8、#3041）。複数のホストにまたがるrankは、他のどのbyteより先にこれを互いに示し、鍵の無いrankが他のホストにつなぐと起動を断る。ファイルが無いか、groupかotherのpermissionのbitが一つでもあると、`serve.sh` がエンジンの前で止まる（`chmod 600`。`0400` も通る）。エンジンは32 byte未満か4 KiBを超えるものも断る。1回作って全ホストに写す（[手順書 §4](../SETUP.ja.md#4-各ホストのcontainerとrankのファイル)）。`cluster.sh start` は先に全ホストの `WORK/rank.key` を確かめ、別のpathが名指すファイルは見ない | 全rank、全ホストで同じ中身 |
 | `CONTEXT` | `1048576`。空の値は既定になる | 窓（`--context`） | 同じ。起動時に比べる |
-| `PARALLEL` | TP=2で `4`、TP=3とTP=4で `8` | 同時にdecodeする要求（`--parallel`）。空の値は何も渡さず、エンジンは起動時の空きメモリが許すだけ、最大8本のstreamを取る（両TPで受け入れ済み）。入らない数は起動時に断られる | rank 0。全rankのstreamを、rankのうち最も小さい余裕に合わせて決める |
+| `PARALLEL` | TP=2で `4`、TP=3とTP=4で `8` | 同時にdecodeする要求（`--parallel`）。空の値は何も渡さず、エンジンは起動時の空きメモリが許すだけのstreamを取る（両TPで受け入れ済み。3.17.0の受け入れではTP=2で28本で、保持する状態の場所は残らなかった）。入らない数は起動時に断られる | rank 0。全rankのstreamを、rankのうち最も小さい余裕に合わせて決める |
 | `TF_KV_SHARE` | TP=2で `16`、TP=3とTP=4で `32` | KVのpoolのpageの上のprompt cache：保持するpromptをpageのまま持ち、その先のstateをこの数まで、起動の計画のslotに1つずつ持つ。rank 0の読み込みの行がslotの数を言い、入る数が少ない時は、入る数と、`--prompt-cache-gib` で全部入るかを言う。1 streamあたり4 stateを下回ると、動いているstreamどうしが追い出し合うとエンジンが警告する。64を越える値は起動を止める。空の値か `0` はコピーのprompt cache（`--prompt-cache-gib`）に戻す。3.11.xまでは `TF_GLM_KV_SHARE` で、上流1.2.4のエンジンは起動時にこれを断る（#2211） | 同じ |
 | `TENSORFOLD_PREFILL_SHARE` | `0.7` | 他のstreamがdecodeしている間の、長いpromptの時間の取り分（[rank 0のserver](#rank-0のserver)）。空の値はエンジンの `1` のまま | rank 0 |
 | `TF_GLM_CHUNK_SOLO` | 空 | `4096` は、他のstreamがdecodeしていない間、promptのpassを4,096行にする。そのpassの途中で来た要求はpassの終わりを待ち、全rankが広いprompt bufferを持つ。空の値か `2048` は2,048行のpassのまま。`--drafter` とは組めない | 同じ。起動時に比べる |
@@ -64,7 +64,7 @@ labelの後に付けられるflagと、エンジンの既定です。「比べ�
 
 | flag | 既定 | 意味 |
 |---|---|---|
-| `--kv-cache fp8` | `bf16` | FP8のlatent cache。GiBあたり約2倍の窓。比べる。TP=2で一度試した（[制限](../README.ja.md#制限)） |
+| `--kv-cache fp8` | `bf16` | FP8のlatent cache。GiBあたり約2倍の窓。比べる。3.17.0の受け入れでTP=2のKVのpage（`TF_KV_PAGES=on`）の上で測り、その前にstreamごとの窓で一度試した（[制限](../README.ja.md#制限)） |
 | `--prompt-cache-gib N` | 無し：16 GiB、ただしstreamの残りまで | 保持するpromptの状態の予算。`0` で保持しない。リリースの `TF_KV_SHARE` では、promptはKVのpoolのpageの上に残り、stateはこの予算の中のslotに入り、残りはpoolのpageになる（[rankのファイル](#rankのファイル)） |
 | `--vision-max-images N` | `4`（1〜64） | 要求が持てる画像。送るmessageの全ての画像を数える。比べる |
 | `--vision-image-tokens N` | `4096`（16〜262144） | 要求の画像が分け合うtoken。比べる |
@@ -112,7 +112,7 @@ labelの後に付けられるflagと、エンジンの既定です。「比べ�
 | `TF_GLM_PROMPT_K` | `one` | `shape`：promptに固定のKのslice、試しのもの。`TF_GLM_MM=1` が要る |
 | `TF_GLM_DENSE_BITS`・`TF_GLM_HEAD_BITS` | `16` | `4`・`6`・`8`：denseのlinear、またはheadを、読み込み時にそのbit数へ詰める |
 | `TF_GLM_LAYERS` | 全ての層 | 最初のN層だけ。GPU 1台で確かめるための細いモデル |
-| `TF_KV_PAGES` | unset：`auto` と同じ | streamのKV cacheの置き場：`auto` は2 rank以上で全streamのcacheとエンジン自身のsequenceを1つのpoolのpageに置く。`off` か `0` はどのTPでも窓（空の `TF_KV_SHARE=` と一緒に。pageの上に残すpromptを、エンジンはpageなしでは断る）。`on`・`all`・他の語はどのTPでもpageで、空の値は `auto`。`--kv-cache fp8` では `auto` と `off` は窓のままで、`on` か `all` は起動を止める |
+| `TF_KV_PAGES` | unset：`auto` と同じ | streamのKV cacheの置き場：`auto` は2 rank以上で全streamのcacheとエンジン自身のsequenceを1つのpoolのpageに置く。`off` か `0` はどのTPでも窓（空の `TF_KV_SHARE=` と一緒に。pageの上に残すpromptを、エンジンはpageなしでは断る）。`on`・`all`・他の語はどのTPでもpageで、空の値は `auto`。`--kv-cache fp8` では `auto` と `off` は窓のままで、上流1.4.2（#6250）からは `on` か `all` でpageに載る（3.16.xのエンジンでは起動を止めた） |
 
 rankはほかに、worldと各rank、`--kv-cache`、draftと `--drafter`、`--vision` とその4つの上限、窓、checkpointの `config.json`、エンジンのbinary、checkpointのdigestも比べます。digestはmetadataと全shardのbyteのもので、containerの中のcacheに残るので、新しいcontainerの最初の起動はcheckpointを全部読みます。
 
