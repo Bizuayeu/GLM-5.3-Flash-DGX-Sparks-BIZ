@@ -21,7 +21,7 @@ TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` の
 ### Serving defaults
 
 - `config/tp2.env`・`tp3.env`・`tp4.env` は `TF_GLM_INDEX_NAN=1` を設定します：索引のscoreのkernelがNaNの内積を、上流の既定のように0にせずNaNのまま残し、有限のscoreはどれも同じbitを返します（上流1.4.2、そこでの既定はoff）。⟦3.17.0: 受け入れがこれで測ったもの⟧。
-- `TF_GLM_COPIES=1` を設定します：会話の根と文脈の写しをdraftとして出し、targetがMTP headのdraftと同じく確かめるので、上流はonでも同じtokenを返すとしています（#2146）。draftがoffなら写しもありません。上流はこれをoffに保ちます：TP=2の1つのcheckpointで、速くなる負荷と遅くなる負荷がありました（#1910）。⟦3.17.0: 受け入れがこれで測ったもの⟧。
+- `TF_GLM_COPIES=1` を設定します：会話の根と文脈の写しをdraftとして出し、targetがMTP headのdraftと同じく確かめます。上流の変更履歴は、文脈の写しでtokenは変わらないとしています（#2146）。draftがoffなら写しもありません。上流はこれをoffに保ちます：TP=2の1つのcheckpointで、速くなる負荷と遅くなる負荷がありました（#1910）。⟦3.17.0: 受け入れがこれで測ったもの⟧。
 - `TF_GLM_COPY_SHARE=1` を設定します：共有のroundの写しが、そのstreamのroundの行の取り分まで伸び、どの返答も、同じ要求を単独で、またdraftをoffで回したものと同じです（[TensorFold #3333](https://github.com/ashhart/TensorFold/pull/3333)、この系列のもの）。エンジンは `TF_GLM_COPIES=1` 無しではこれを断るので、**`TF_GLM_COPIES=0` を書くrankのファイル**は `TF_GLM_COPY_SHARE=0` も書きます。
 - 全rankのファイルの `0` がそれぞれを切ります（[設定](docs/configuration.ja.md#rankのファイル)）。空を含むほかの値は `serve.sh` を起動で止めます。リリースのファイルの他の値は3.16.0のままです（[配信の既定](README.ja.md#配信の既定)、[決定](docs/decisions.ja.md#エンジン)）。
 
