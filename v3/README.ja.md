@@ -111,7 +111,7 @@ TPで分かれるものは [`config/tp2.env`](config/tp2.env)・[`config/tp3.env
 | checkpoint | 3.16.0からJammed XSFP4 NZ5、lockのrevision（`config/tp2.env` の `CHECKPOINT`、[checkpoint](#checkpoint)。3.12.0〜3.15.0はJammed XSFP4） | XSFP4、lockのrevision（`config/tp3.env`） |
 | KV cache | latentとindexのkeyをBF16（エンジンの既定。`--kv-cache fp8` で選べるFP8のlatent cacheは受け入れの外：[制限](#制限)）、KVのpageに：全streamのcacheとエンジン自身のsequenceが1つのpoolのpageを取る（2 rankからのエンジンの既定、`TF_KV_PAGES`。全rankのファイルの `TF_KV_PAGES=off` と空の `TF_KV_SHARE=` は、TP=2は3.8.xまで、TP=3は3.7.0までと同じくstreamごとの窓） | 同じ |
 | draft | checkpointのMTP head（エンジンの既定） | 同じ。draftの連なりは確率が0.5未満のdraftで終わる（`MTP_CONFIDENCE`、エンジンの `--mtp-confidence`） |
-| 確かめる写しのdraft | 3.17.0からon（`TF_GLM_COPIES=1`、`TF_GLM_COPY_SHARE=1`。上流の既定はoff）：前の文をdraftとして出し、targetがMTP headのdraftと同じく確かめる。共有のroundではstreamの行の取り分まで。draftがoffなら無し（[決定](docs/decisions.ja.md#エンジン)） | 同じ |
+| 確かめる写しのdraft | 上流の既定と同じくoff（`TF_GLM_COPIES=0`、`TF_GLM_COPY_SHARE=0`）。onでは、前の文をdraftとして出し、targetがMTP headのdraftと同じく確かめる。共有のroundではstreamの行の取り分まで。draftがoffなら無し（[決定](docs/decisions.ja.md#エンジン)） | 同じ |
 | 窓（`--context`） | 1,048,576 token（モデルの上限） | 同じ |
 | 同時にdecodeする要求（`--parallel`） | 4（`PARALLEL`）。空の `PARALLEL=` ではエンジンに任せ、エンジンは起動時の空きメモリの許す限り8本までstreamを取る | 8。同じ |
 | prompt cache（保持するpromptの状態） | KVのpoolのpageの上（`TF_KV_SHARE=16`）：保持するpromptは埋めたpageのまま残り、その先の状態は最大16で、会話は持っているpageの最後の印から再開する。poolの横にstoreは持たない（loadの行の `the prompt cache over the pool's pages`） | 同じ、状態は最大32（`TF_KV_SHARE=32`） |

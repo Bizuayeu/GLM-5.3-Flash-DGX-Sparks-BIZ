@@ -77,13 +77,18 @@ class ReleaseDefaultsTests(unittest.TestCase):
                 int(values["TF_KV_SHARE"]), 4 * int(values["PARALLEL"])
             )
 
-    def test_every_tp_keeps_nan_index_scores_and_takes_the_copies(self):
-        # From 3.17.0, every size: upstream's three opt-ins on (upstream 1.4.2, all off by default). The engine
-        # refuses TF_GLM_COPY_SHARE=1 without TF_GLM_COPIES=1 (glm/cuda_copy_policy.zig), so both stay together.
+    def test_every_tp_keeps_nan_index_scores_and_writes_the_copies_off(self):
+        # From 3.17.0, every size: TF_GLM_INDEX_NAN on (upstream 1.4.2, off by default), and the copies written off,
+        # as upstream's own: on, one stream decoded a fifth slower at TP=3 and TP=4. The engine refuses
+        # TF_GLM_COPY_SHARE=1 without TF_GLM_COPIES=1 (glm/cuda_copy_policy.zig), so both stay together.
         for tp in SIZES:
             values = defaults(tp)
-            for name in ("TF_GLM_INDEX_NAN", "TF_GLM_COPIES", "TF_GLM_COPY_SHARE"):
-                self.assertEqual(values[name], "1", (tp, name))
+            for name, value in (
+                ("TF_GLM_INDEX_NAN", "1"),
+                ("TF_GLM_COPIES", "0"),
+                ("TF_GLM_COPY_SHARE", "0"),
+            ):
+                self.assertEqual(values[name], value, (tp, name))
 
     def test_the_files_are_lf_for_bash(self):
         for tp in SIZES:
@@ -510,7 +515,7 @@ class ServeTests(unittest.TestCase):
         self.assertNotIn("--vision", args)
         self.assertIn("vision 0", start)
 
-    def test_the_index_nan_and_the_copies_reach_every_rank_and_turn_off_with_a_zero(
+    def test_the_index_nan_and_the_copies_reach_every_rank_and_a_rank_file_flips_them(
         self,
     ):
         # serve.sh passes TF_GLM_COPY_SHARE=1 without TF_GLM_COPIES=1 on to the engine, which refuses it.
@@ -519,10 +524,12 @@ class ServeTests(unittest.TestCase):
             for rank in range(tp):
                 with self.subTest(tp=tp, rank=rank):
                     env = self.serve(tp, rank=str(rank))[1]
-                    self.assertEqual([env[n] for n in names], ["1", "1", "1"])
-        env = self.serve(2, "".join(f"{n}=0\n" for n in names))[1]
+                    self.assertEqual([env[n] for n in names], ["1", "0", "0"])
+        env = self.serve(2, "TF_GLM_INDEX_NAN=0\n")[1]
         self.assertEqual([env[n] for n in names], ["0", "0", "0"])
-        env = self.serve(2, "TF_GLM_COPIES=0\n")[1]
+        env = self.serve(2, "TF_GLM_COPIES=1\nTF_GLM_COPY_SHARE=1\n")[1]
+        self.assertEqual([env[n] for n in names], ["1", "1", "1"])
+        env = self.serve(2, "TF_GLM_COPY_SHARE=1\n")[1]
         self.assertEqual((env["TF_GLM_COPIES"], env["TF_GLM_COPY_SHARE"]), ("0", "1"))
 
     def test_the_wire_can_be_turned_off_with_a_zero(self):
@@ -547,13 +554,13 @@ class ServeTests(unittest.TestCase):
             "mtp-confidence unset",
             "wire 0",
             "reserve 9",
-            "index-nan 1 copies 1 copy-share 1",
+            "index-nan 1 copies 0 copy-share 0",
             "rank-key ROOT/rank.key",
         ):
             self.assertIn(shown, start)
-        _, _, start = self.serve(3, "PARALLEL=\nTF_GLM_COPIES=0\nTF_GLM_COPY_SHARE=0\n")
+        _, _, start = self.serve(3, "PARALLEL=\nTF_GLM_COPIES=1\nTF_GLM_COPY_SHARE=1\n")
         for shown in (
-            "index-nan 1 copies 0 copy-share 0",
+            "index-nan 1 copies 1 copy-share 1",
             "parallel auto",
             "mtp-confidence 0.5",
             "wire 1",
@@ -705,7 +712,7 @@ class ReadmeDefaultsTests(unittest.TestCase):
             self.assertRegex(row[2], rf"^ {two['PARALLEL']}\b", name)
             self.assertRegex(row[3], rf"^ {three['PARALLEL']}\b", name)
 
-    def test_both_tables_give_the_switches_every_size_turns_on(self):
+    def test_both_tables_give_the_switches_every_size_sets(self):
         # From 3.17.0 the same value at every size (ReleaseDefaultsTests), so one mention a table.
         for name in ("README.md", "README.ja.md"):
             table = self.table(name)
