@@ -6,7 +6,7 @@ The 3.x line, served by TensorFold's native engine. A `v3.*` tag publishes its s
 
 ## 3.17.0 — ⟦date⟧
 
-The engine moves onto upstream TensorFold v1.4.2 itself (`4781e283`), with no commit of this line's; every release file turns on three of upstream's switches that upstream keeps off, the DSA index's NaN scores and the verified copies as drafts; and every group needs the ranks' key. The checkpoints are 3.16.0's: Jammed XSFP4 NZ5 at TP=2 and XSFP4 at TP=3 and TP=4. The image is `glm53-tf3:3.17.0` (`sha256:7b51b3822c31676ff5713809dfd6fd6187048fbc961b8571063008ac3b52da55`).
+The engine moves onto upstream TensorFold v1.4.2 itself (`4781e283`), with no commit of this line's; every release file turns on one switch that upstream keeps off, the DSA index's NaN scores, and writes the verified copies as drafts off, as upstream keeps them, after the acceptance found them slowing one stream; and every group needs the ranks' key. The checkpoints are 3.16.0's: Jammed XSFP4 NZ5 at TP=2 and XSFP4 at TP=3 and TP=4. The image is `glm53-tf3:3.17.0` (`sha256:0aa5348a25cbddba3f3134574337c0c90a9568ae6ca977a35657a0605263677d`).
 
 ### Engine
 
@@ -19,9 +19,8 @@ The engine moves onto upstream TensorFold v1.4.2 itself (`4781e283`), with no co
 ### Serving defaults
 
 - `config/tp2.env`, `tp3.env` and `tp4.env` set `TF_GLM_INDEX_NAN=1`: the indexer's score kernels keep a NaN dot as NaN, where upstream's default turns it into 0, and give every finite score the same bits (upstream 1.4.2, off by default there). ⟦3.17.0: what the acceptance measured with it⟧.
-- They set `TF_GLM_COPIES=1`: root and context copies from the conversation as drafts, which the target checks as it checks the MTP head's, and upstream's changelog says its context copies leave the tokens unchanged (#2146); none with drafts off. Upstream keeps them off: on one checkpoint at TP=2 they sped some loads and slowed others (#1910). ⟦3.17.0: what the acceptance measured with them⟧.
-- They set `TF_GLM_COPY_SHARE=1`: a copy in a shared round grows to its stream's share of the round's rows, every reply equal to the same request alone and with drafts off ([TensorFold #3333](https://github.com/ashhart/TensorFold/pull/3333), this line's). The engine refuses it without `TF_GLM_COPIES=1`, so **a rank file that sets `TF_GLM_COPIES=0`** sets `TF_GLM_COPY_SHARE=0` too.
-- `0` in every rank file turns each off ([configuration](docs/configuration.md#rank-file)); another value, an empty one included, stops `serve.sh` at start. The other values of the release files are 3.16.0's ([serving defaults](README.md#serving-defaults), [decisions](docs/decisions.md#engine)).
+- They write `TF_GLM_COPIES=0` and `TF_GLM_COPY_SHARE=0`, upstream's own values, as lines a rank file flips together. The acceptance first ran the three switches on: against all off, with `MTP_CONFIDENCE=0.5`, one stream decoded 19–20% slower at TP=3 and TP=4, the tokens the same, and a split at TP=3, one switch a launch, put it on `TF_GLM_COPIES` (⟦3.17.0: the upstream issue⟧). ⟦3.17.0: the copies on against off at each TP size on the release image⟧. On, they offer root and context copies from the conversation as drafts, which the target checks as it checks the MTP head's (#2146), none with drafts off, and `TF_GLM_COPY_SHARE=1` lets a copy in a shared round grow to its stream's share of the round's rows ([TensorFold #3333](https://github.com/ashhart/TensorFold/pull/3333), this line's). The engine refuses `TF_GLM_COPY_SHARE=1` without `TF_GLM_COPIES=1`, so **a rank file that turns the copies on** sets both to `1`.
+- `TF_GLM_INDEX_NAN=0` in every rank file turns the NaN scores off, and both copy lines at `1` turn the copies on ([configuration](docs/configuration.md#rank-file)); another value, an empty one included, stops `serve.sh` at start. The other values of the release files are 3.16.0's ([serving defaults](README.md#serving-defaults), [decisions](docs/decisions.md#engine)).
 
 ### Image and launch
 

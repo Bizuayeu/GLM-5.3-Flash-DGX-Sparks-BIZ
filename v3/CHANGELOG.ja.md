@@ -8,7 +8,7 @@ TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` の
 
 ## 3.17.0 — ⟦date⟧
 
-エンジンを、この系列のcommitを持たない上流のTensorFold v1.4.2そのもの（`4781e283`）へ移します。上流がoffに保つ3つのswitch、DSAの索引のNaNのscoreと確かめる写しのdraftを、全てのリリースのファイルでonにし、どのgroupもrankどうしの鍵が要るようになります。checkpointは3.16.0のままで、TP=2はJammed XSFP4 NZ5、TP=3とTP=4はXSFP4です。imageは `glm53-tf3:3.17.0`（`sha256:7b51b3822c31676ff5713809dfd6fd6187048fbc961b8571063008ac3b52da55`）です。
+エンジンを、この系列のcommitを持たない上流のTensorFold v1.4.2そのもの（`4781e283`）へ移します。上流がoffに保つswitchのうちDSAの索引のNaNのscoreを、全てのリリースのファイルでonにし、確かめる写しのdraftは、受け入れで1本のstreamを遅くしたので上流と同じくoffと書きます。どのgroupもrankどうしの鍵が要るようになります。checkpointは3.16.0のままで、TP=2はJammed XSFP4 NZ5、TP=3とTP=4はXSFP4です。imageは `glm53-tf3:3.17.0`（`sha256:0aa5348a25cbddba3f3134574337c0c90a9568ae6ca977a35657a0605263677d`）です。
 
 ### Engine
 
@@ -21,9 +21,8 @@ TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` の
 ### Serving defaults
 
 - `config/tp2.env`・`tp3.env`・`tp4.env` は `TF_GLM_INDEX_NAN=1` を設定します：索引のscoreのkernelがNaNの内積を、上流の既定のように0にせずNaNのまま残し、有限のscoreはどれも同じbitを返します（上流1.4.2、そこでの既定はoff）。⟦3.17.0: 受け入れがこれで測ったもの⟧。
-- `TF_GLM_COPIES=1` を設定します：会話の根と文脈の写しをdraftとして出し、targetがMTP headのdraftと同じく確かめます。上流の変更履歴は、文脈の写しでtokenは変わらないとしています（#2146）。draftがoffなら写しもありません。上流はこれをoffに保ちます：TP=2の1つのcheckpointで、速くなる負荷と遅くなる負荷がありました（#1910）。⟦3.17.0: 受け入れがこれで測ったもの⟧。
-- `TF_GLM_COPY_SHARE=1` を設定します：共有のroundの写しが、そのstreamのroundの行の取り分まで伸び、どの返答も、同じ要求を単独で、またdraftをoffで回したものと同じです（[TensorFold #3333](https://github.com/ashhart/TensorFold/pull/3333)、この系列のもの）。エンジンは `TF_GLM_COPIES=1` 無しではこれを断るので、**`TF_GLM_COPIES=0` を書くrankのファイル**は `TF_GLM_COPY_SHARE=0` も書きます。
-- 全rankのファイルの `0` がそれぞれを切ります（[設定](docs/configuration.ja.md#rankのファイル)）。空を含むほかの値は `serve.sh` を起動で止めます。リリースのファイルの他の値は3.16.0のままです（[配信の既定](README.ja.md#配信の既定)、[決定](docs/decisions.ja.md#エンジン)）。
+- `TF_GLM_COPIES=0` と `TF_GLM_COPY_SHARE=0` を、上流自身の値として、rankのファイルが一緒に返せる行で書きます。受け入れは初め3つのswitchをonで回し、全てoffに対して、`MTP_CONFIDENCE=0.5` のTP=3とTP=4で1本のstreamのdecodeが19〜20%遅くなりました（tokenは同じ）。TP=3で1つのswitchを1つの起動で切り分けると、元は `TF_GLM_COPIES` でした（⟦3.17.0: 上流のissue⟧）。⟦3.17.0: リリースのimageでの、TPごとの写しのonとoff⟧。onでは、会話の根と文脈の写しをdraftとして出し、targetがMTP headのdraftと同じく確かめ（#2146）、draftがoffなら写しもありません。`TF_GLM_COPY_SHARE=1` は、共有のroundの写しを、そのstreamのroundの行の取り分まで伸ばします（[TensorFold #3333](https://github.com/ashhart/TensorFold/pull/3333)、この系列のもの）。エンジンは `TF_GLM_COPIES=1` 無しの `TF_GLM_COPY_SHARE=1` を断るので、**写しをonにするrankのファイル**は両方を `1` にします。
+- 全rankのファイルの `TF_GLM_INDEX_NAN=0` がNaNのscoreを切り、写しの2行の `1` が写しをonにします（[設定](docs/configuration.ja.md#rankのファイル)）。空を含むほかの値は `serve.sh` を起動で止めます。リリースのファイルの他の値は3.16.0のままです（[配信の既定](README.ja.md#配信の既定)、[決定](docs/decisions.ja.md#エンジン)）。
 
 ### Image and launch
 
