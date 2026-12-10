@@ -705,6 +705,13 @@ class ReadmeDefaultsTests(unittest.TestCase):
             self.assertRegex(row[2], rf"^ {two['PARALLEL']}\b", name)
             self.assertRegex(row[3], rf"^ {three['PARALLEL']}\b", name)
 
+    def test_both_tables_give_the_switches_every_size_turns_on(self):
+        # From 3.17.0 the same value at every size (ReleaseDefaultsTests), so one mention a table.
+        for name in ("README.md", "README.ja.md"):
+            table = self.table(name)
+            for key in ("TF_GLM_INDEX_NAN", "TF_GLM_COPIES", "TF_GLM_COPY_SHARE"):
+                self.assertIn(f"{key}={defaults(2)[key]}", table, name)
+
 
 if __name__ == "__main__":
     unittest.main()
