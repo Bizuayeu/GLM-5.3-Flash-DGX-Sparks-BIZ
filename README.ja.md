@@ -39,7 +39,7 @@ BIZは意図であり、約束ではありません。製品ティア・サポ�
 | XSFP4・Jammed XSFP4・Jammed XSFP4 NZ5のcheckpoint（3.x系） | **NVIDIA Open Model Agreement**（NVIDIAのGLM-5.3-Flash-FP4-Localの派生物。商用利用可）。上流Z.aiモデルはMIT | Hugging Face配布の重み（[XSFP4](https://huggingface.co/Bizuayeu/GLM-5.3-Flash-XSFP4)・[Jammed XSFP4](https://huggingface.co/Bizuayeu/GLM-5.3-Flash-Jammed-XSFP4)・[Jammed XSFP4 NZ5](https://huggingface.co/Bizuayeu/GLM-5.3-Flash-Jammed-XSFP4-NZ5)）、それぞれ契約とその通知つき。利用者が取得、Git追跡外 |
 | LPA cut32補助重み（1.x系） | **Apache-2.0**。学習データの通知は別途保持 | 任意の[Release添付物](v1/docs/lpa.ja.md#学習済みprojectorの取得)。Git追跡外 |
 | TensorFoldのBIZ版（2.x系） | **Apache-2.0**（0.6.0より前のコードはMITの表示を保つ） | [Bizuayeu/TensorFold](https://github.com/Bizuayeu/TensorFold) から `TENSORFOLD_REF` でimageにclone。エンジン自身の表示は `/opt/tensorfold` に。ここには同梱しない |
-| TensorFoldのネイティブエンジンのBIZ版（3.x系） | **Apache-2.0** | [Bizuayeu/TensorFold](https://github.com/Bizuayeu/TensorFold) の `ENGINE_REF` からimageの中でcompile。エンジン自身の表示は `/usr/share/doc/tf3/engine/` に、構造化出力のxgrammar（Apache-2.0）、画像のlibjpeg-turboとlibwebp（BSD系）、動画のFFmpegのdecoder（LGPL-2.1-or-later：[再配布で求められること](docs/licensing.ja.md#コンテナとハーネスの扱い)）の表示は `/usr/share/doc/tf3/LICENSES/` に。ここには同梱しない |
+| TensorFoldのネイティブエンジンのBIZ版（3.x系） | **Apache-2.0** | [Bizuayeu/TensorFold](https://github.com/Bizuayeu/TensorFold) の `ENGINE_REF` からimageの中でcompile。エンジン自身の表示は `/usr/share/doc/tf3/engine/` に、構造化出力のxgrammar（Apache-2.0）、画像のlibjpeg-turboとlibwebp（BSD系）、動画のFFmpeg（LGPL-2.1-or-later：[再配布で求められること](docs/licensing.ja.md#コンテナとハーネスの扱い)）の表示は `/usr/share/doc/tf3/LICENSES/` に。ここには同梱しない |
 | 完成Dockerイメージ | 同梱物ごと（CUDA・Torch・NCCL等。2.x系のNVIDIAのPyTorch containerと3.x系のNVIDIAのCUDAのimageはNVIDIAの条件）。一括して一色とは扱わない | 利用者が固定の公式base imageから構築 |
 | ZCode／Claude Codeハーネス（1.x系） | 各製品の規約 | 別途導入。本リポジトリで再許諾しない |
 
