@@ -4,6 +4,47 @@
 
 The 3.x line, served by TensorFold's native engine. A `v3.*` tag publishes its section from this file once the section's heading carries the release date. The 2.x line's history is in [v2/CHANGELOG.md](../v2/CHANGELOG.md).
 
+## 3.17.0 — ⟦date⟧
+
+The engine moves onto upstream TensorFold v1.4.2 itself (`4781e283`), with no commit of this line's; every release file turns on three of upstream's switches that upstream keeps off, the DSA index's NaN scores and the verified copies as drafts; and every group needs the ranks' key. The checkpoints are 3.16.0's: Jammed XSFP4 NZ5 at TP=2 and XSFP4 at TP=3 and TP=4. The image is `glm53-tf3:3.17.0` (`sha256:7b51b3822c31676ff5713809dfd6fd6187048fbc961b8571063008ac3b52da55`).
+
+### Engine
+
+- The fork's branch `release/3.17.0` is upstream v1.4.2 (`4781e283`) itself; `config/engine.lock.json` and the Dockerfile's `ENGINE_REF` pin that commit. 3.16.x were on 1.2.10. The Zig compiler, xgrammar and the media releases are the ones the tag still pins, as before.
+- From 1.3.8 every rank connection proves a shared key before its first byte, and ranks on more than one host need it ([TensorFold #3041](https://github.com/ashhart/TensorFold/pull/3041)). Every group here spans hosts, so every host holds the key (below).
+- From 1.3.5 a rank is placed by `--tp`, `--rank`, `--master` and `--master-port` (#2919), and from 1.4.0 the engine refuses `TF_GLM_RANK` and `TF_GLM_WORLD`, which `serve.sh` exported up to 3.16.x.
+- This line's pull requests that 3.16.0 left open are upstream's own: #3249 in 1.3.2, which times the experts' two forms at each timed decode window width and keeps the faster at each, `classic` unless `factored` is more than 1% faster (`TF_GLM_EXPERT_FORM` still names one form for every width); #3543 in 1.3.3, tests alone, which put +5 codes in the `NVFP4_NZ5` kernel contract's fill, with no kernel changed; and #3333 in 1.4.2, `TF_GLM_COPY_SHARE` (below).
+- ⟦3.17.0: what the move from 1.2.10 to 1.4.2 gave prefill and decode at each TP size against 3.16.0's, the copies on and off⟧.
+
+### Serving defaults
+
+- `config/tp2.env`, `tp3.env` and `tp4.env` set `TF_GLM_INDEX_NAN=1`: the indexer's score kernels keep a NaN dot as NaN, where upstream's default turns it into 0, and give every finite score the same bits (upstream 1.4.2, off by default there). ⟦3.17.0: what the acceptance measured with it⟧.
+- They set `TF_GLM_COPIES=1`: root and context copies from the conversation as drafts, which the target checks as it checks the MTP head's, so upstream gives the same tokens with them (#2146); none with drafts off. Upstream keeps them off: on one checkpoint at TP=2 they sped some loads and slowed others (#1910). ⟦3.17.0: what the acceptance measured with them⟧.
+- They set `TF_GLM_COPY_SHARE=1`: a copy in a shared round grows to its stream's share of the round's rows, every reply equal to the same request alone and with drafts off ([TensorFold #3333](https://github.com/ashhart/TensorFold/pull/3333), this line's). The engine refuses it without `TF_GLM_COPIES=1`, so **a rank file that sets `TF_GLM_COPIES=0`** sets `TF_GLM_COPY_SHARE=0` too.
+- `0` in every rank file turns each off ([configuration](docs/configuration.md#rank-file)); another value, an empty one included, stops `serve.sh` at start. The other values of the release files are 3.16.0's ([serving defaults](README.md#serving-defaults), [decisions](docs/decisions.md#engine)).
+
+### Image and launch
+
+- **Every host holds the ranks' key**, `/work/rank.key` in the container unless a rank file's `TF_RANK_SECRET_FILE` names another file: made once on one host and copied to the others over the hosts' own link ([setup §4](SETUP.md#4-container-and-rank-file-on-each-host)). `serve.sh` stops before the engine, naming the file and how to make one, when it is missing or has any group or other permission bit, and `cluster.sh start` checks `WORK/rank.key` on every host first and starts no rank when one fails. **A deployment from 3.16.x** makes the key before its first start on 3.17.0.
+- `serve.sh` places each rank by `--tp`, `--rank`, `--master` and `--master-port`, from its arguments and the rank file's `MASTER` and `NCCL_PORT`, and still exports `NCCL_COMM_ID` with the same address and port. **A rank file that sets `TF_GLM_RANK` or `TF_GLM_WORLD`** drops them, or the engine stops at start.
+- `serve.sh`'s start line names `index-nan`, `copies`, `copy-share` and the key's file (`rank-key`).
+- The image builds FFmpeg as upstream 1.4.2's `tools/zig/build_ffmpeg.sh` configures it: no GPL or non-free part, now stated (`--disable-gpl`, `--disable-nonfree`), the MP4/MOV and Matroska/WebM muxers and the `vp9_superframe` filter beside its split, and an empty list of external encoders (`tfvideo-encoders.txt`), as the build stage has none to find.
+
+### Documentation
+
+- The README's status, engine and serving defaults are 3.17.0's, with rows and a paragraph for the three switches; ⟦3.17.0: measured on the release, the checkpoints table and validation's reference values, and where 3.16.0's measured part moves⟧.
+- The README's paragraph on the pool's size quotes upstream's `docs/api.md` at v1.4.2 ([TensorFold #4079](https://github.com/ashhart/TensorFold/pull/4079), this line's): on unified memory the room is read once while the host is still settling, so the pool's page count can differ by a few tens between launches with the same settings.
+- Setup §4 makes and copies the ranks' key, and the quick start has its line. [Configuration](docs/configuration.md) names `TF_RANK_SECRET_FILE`, the three switches and the flags `serve.sh` passes, and says that `TF_GLM_EXPERT_FORM`'s timing runs at each window width. The [decisions](docs/decisions.md) have rows for the three switches and the key, and upstream 1.4.2 among the releases followed. [Operations](docs/operations.md#move-to-a-new-image) makes the key before a move to this image.
+- The commands in the README, setup and operations build and name `glm53-tf3:3.17.0`.
+
+### Accepted
+
+⟦3.17.0: the date, the image, the launches by TP size and checkpoint, the decode-check hashes and edit reply, the passphrases, the NLL, tool-eval-bench, `mojibake`, the watchers and the heat⟧.
+
+### Not in 3.17.0
+
+⟦3.17.0: this line's upstream pull requests still open⟧. `long-input` still sends its effort at the top level where `bench` and the decode check send it in `chat_template_kwargs`; aligning them changes the long inputs' requests, so it goes with a release that takes their references again.
+
 ## 3.16.2 — 2026-11-19
 
 Documents. No file of the image changes; it stays 3.16.0's (`glm53-tf3:3.16.0`, `sha256:7130d97805fd0126af7f13143196956e59904870aecef3bee60cde9608c95a42`).

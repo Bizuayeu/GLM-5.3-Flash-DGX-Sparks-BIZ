@@ -6,6 +6,47 @@
 
 TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` のタグは、見出しにリリースの日付が入った節をこのファイルから公開します。2.x系の履歴は[v2/CHANGELOG.ja.md](../v2/CHANGELOG.ja.md)にあります。
 
+## 3.17.0 — ⟦date⟧
+
+エンジンを、この系列のcommitを持たない上流のTensorFold v1.4.2そのもの（`4781e283`）へ移します。上流がoffに保つ3つのswitch、DSAの索引のNaNのscoreと確かめる写しのdraftを、全てのリリースのファイルでonにし、どのgroupもrankどうしの鍵が要るようになります。checkpointは3.16.0のままで、TP=2はJammed XSFP4 NZ5、TP=3とTP=4はXSFP4です。imageは `glm53-tf3:3.17.0`（`sha256:7b51b3822c31676ff5713809dfd6fd6187048fbc961b8571063008ac3b52da55`）です。
+
+### Engine
+
+- forkのbranch `release/3.17.0` は上流のv1.4.2（`4781e283`）そのものです。`config/engine.lock.json` とDockerfileの `ENGINE_REF` がそのcommitに固定します。3.16.xは1.2.10でした。Zigのcompiler、xgrammar、mediaのreleaseは、これまでどおりtagが固定するものです。
+- 1.3.8から、rankどうしの接続はどれも最初のbyteの前に共有の鍵を示し、複数のホストにまたがるrankはその鍵が要ります（[TensorFold #3041](https://github.com/ashhart/TensorFold/pull/3041)）。ここのgroupはどれもホストにまたがるので、全ホストが鍵を持ちます（下記）。
+- 1.3.5から、rankは `--tp`・`--rank`・`--master`・`--master-port` で置かれ（#2919）、1.4.0からエンジンは、3.16.xまで `serve.sh` がexportしていた `TF_GLM_RANK` と `TF_GLM_WORLD` を断ります。
+- 3.16.0の時点でopenだった、この系列のpull requestは上流自身のものになりました：#3249は1.3.2で、expertの2つの形を、測るdecodeの窓の幅ごとに測って速い方を残します（`factored` が1%より大きく速くなければ `classic`。`TF_GLM_EXPERT_FORM` は今も全ての幅に1つの形を名指します）。#3543は1.3.3で、試験だけです。`NVFP4_NZ5` のkernelの契約の埋め値に+5のcodeを入れ、kernelは変えません。#3333は1.4.2で、`TF_GLM_COPY_SHARE` です（下記）。
+- ⟦3.17.0: 1.2.10から1.4.2への移行が、TPごとに3.16.0に対してprefillとdecodeに与えたもの。写しのonとoff⟧。
+
+### Serving defaults
+
+- `config/tp2.env`・`tp3.env`・`tp4.env` は `TF_GLM_INDEX_NAN=1` を設定します：索引のscoreのkernelがNaNの内積を、上流の既定のように0にせずNaNのまま残し、有限のscoreはどれも同じbitを返します（上流1.4.2、そこでの既定はoff）。⟦3.17.0: 受け入れがこれで測ったもの⟧。
+- `TF_GLM_COPIES=1` を設定します：会話の根と文脈の写しをdraftとして出し、targetがMTP headのdraftと同じく確かめるので、上流はonでも同じtokenを返すとしています（#2146）。draftがoffなら写しもありません。上流はこれをoffに保ちます：TP=2の1つのcheckpointで、速くなる負荷と遅くなる負荷がありました（#1910）。⟦3.17.0: 受け入れがこれで測ったもの⟧。
+- `TF_GLM_COPY_SHARE=1` を設定します：共有のroundの写しが、そのstreamのroundの行の取り分まで伸び、どの返答も、同じ要求を単独で、またdraftをoffで回したものと同じです（[TensorFold #3333](https://github.com/ashhart/TensorFold/pull/3333)、この系列のもの）。エンジンは `TF_GLM_COPIES=1` 無しではこれを断るので、**`TF_GLM_COPIES=0` を書くrankのファイル**は `TF_GLM_COPY_SHARE=0` も書きます。
+- 全rankのファイルの `0` がそれぞれを切ります（[設定](docs/configuration.ja.md#rankのファイル)）。空を含むほかの値は `serve.sh` を起動で止めます。リリースのファイルの他の値は3.16.0のままです（[配信の既定](README.ja.md#配信の既定)、[決定](docs/decisions.ja.md#エンジン)）。
+
+### Image and launch
+
+- **全ホストがrankどうしの鍵を持ちます。** rankのファイルの `TF_RANK_SECRET_FILE` が別のファイルを名指さなければ、containerの `/work/rank.key` です。1台のホストで1回作り、ホストどうしのリンクで他へ写します（[手順書 §4](SETUP.ja.md#4-各ホストのcontainerとrankのファイル)）。ファイルが無いか、groupかotherに何かのpermissionがあると、`serve.sh` はファイルと作り方を名指してエンジンの前で止まり、`cluster.sh start` は先に全ホストの `WORK/rank.key` を確かめ、どれかが通らなければrankを1つも起動しません。**3.16.xからの配備**は、3.17.0の最初の起動の前に鍵を作ります。
+- `serve.sh` は、引数とrankのファイルの `MASTER`・`NCCL_PORT` から、各rankを `--tp`・`--rank`・`--master`・`--master-port` で置き、同じアドレスとportの `NCCL_COMM_ID` も今までどおりexportします。**`TF_GLM_RANK` か `TF_GLM_WORLD` を書くrankのファイル**はそれを消します。消さなければエンジンが起動で止まります。
+- `serve.sh` の起動の行は、`index-nan`・`copies`・`copy-share` と鍵のファイル（`rank-key`）を書きます。
+- imageは、上流1.4.2の `tools/zig/build_ffmpeg.sh` が設定するとおりにFFmpegをbuildします：GPLとnon-freeの部分が無いことを明示し（`--disable-gpl`、`--disable-nonfree`）、MP4/MOVとMatroska/WebMのmuxer、分ける方の横に `vp9_superframe` のfilterを持ち、外部のencoderの一覧（`tfvideo-encoders.txt`）は空です。buildの段には見つけるencoderがありません。
+
+### Documentation
+
+- READMEの状況・エンジン・配信の既定は3.17.0のもので、3つのswitchの行と段落が入りました。⟦3.17.0: リリースでの測定値、checkpointの表、検証の基準値、3.16.0の測定値の段の移し先⟧。
+- READMEのpoolの大きさの段落は、上流のv1.4.2の `docs/api.md` を引きます（[TensorFold #4079](https://github.com/ashhart/TensorFold/pull/4079)、この系列のもの）：unified memoryでは、余地はホストがまだ落ち着く間に1回読まれるので、同じ設定の起動の間でpoolのpage数が数十違うことがあります。
+- 手順書 §4がrankどうしの鍵を作って写し、quick startにその行が入りました。[設定](docs/configuration.ja.md)は `TF_RANK_SECRET_FILE`、3つのswitch、`serve.sh` が渡すflagを名指し、`TF_GLM_EXPERT_FORM` の測りが窓の幅ごとだと書きます。[決定](docs/decisions.ja.md)には3つのswitchと鍵の行が入り、付いていく上流のリリースに1.4.2が入りました。[運用](docs/operations.ja.md#新しいimageへ移る)は、このimageへ移る前に鍵を作ります。
+- README・手順書・運用のコマンドは `glm53-tf3:3.17.0` をbuildして名指します。
+
+### Accepted
+
+⟦3.17.0: 日付、image、TPとcheckpointごとの起動、decode検査のhashと編集の返答、合言葉、NLL、tool-eval-bench、`mojibake`、見張りと熱⟧。
+
+### Not in 3.17.0
+
+⟦3.17.0: まだopenの、この系列の上流のpull request⟧。`long-input` は今もeffortを要求の最上位で送り、`bench` とdecode検査は `chat_template_kwargs` で送ります。そろえると長い入力の要求が変わるので、その基準値を取り直すリリースで直します。
+
 ## 3.16.2 — 2026-11-19
 
 文書の版です。imageのファイルは変わらず、3.16.0のままです（`glm53-tf3:3.16.0`、`sha256:7130d97805fd0126af7f13143196956e59904870aecef3bee60cde9608c95a42`）。
