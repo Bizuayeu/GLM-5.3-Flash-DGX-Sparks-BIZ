@@ -133,7 +133,7 @@ rankはほかに、worldと各rank、`--kv-cache`、draftと `--drafter`、`--vi
 | `TF_QMMF_HALF_BELOW` | `96` | decodeのMXFP8とBF16のmatmulは、64列のblockがこの数より少ないとき半分のtileを使う。和は同じ。`0` は使わない。空の値は既定で、整数でない値は読み込みを失敗させる |
 | `TF_GLM_PROMPT_STEPS` | 有効 | rank 0だけ：`0` はpromptの処理を丸ごと回し、chunkの合間に他のstreamのroundを挟まない |
 | `TF_GLM_SHARED` | 有効 | rank 0だけ：`0` は各streamのdraftの窓に、他のstreamと共有するforwardではなく専用のforwardを与える |
-| `TF_GLM_EXPERT_FORM` | unset：エンジンが選ぶ | rank 0だけ、3.16.0から（上流1.2.10、#3151）：`classic` か `factored` が、decodeの窓でexpertが取る形を全rankの分として名指す（どちらでも同じbit）。unsetか空なら、buildのdraftつきの最初の読み込みが2つを測って勝った方を残し、何も測らない読み込みは `classic` を取る。rank 0の `glm: windows` の行がどちらかを書く。ほかの語は起動を止める |
+| `TF_GLM_EXPERT_FORM` | unset：エンジンが選ぶ | rank 0だけ、3.16.0から（上流1.2.10、#3151）：`classic` か `factored` が、decodeの窓でexpertが取る形を全rankの分として名指す（どちらでも同じbit）。unsetか空なら、buildのdraftつきの最初の読み込みが、測るdecodeの窓の幅ごとに2つを測って速い方を残し（`factored` が1%より大きく速くなければ `classic`）、窓はそれを収める最も狭い測った幅の形を取り（上流1.3.2、#3249、この系列のもの）、何も測らない読み込みは `classic` を取る。rank 0の `glm: windows` の行がどちらかを書く。ほかの語は起動を止める |
 | `TF_GLM_LINK_WAIT` | 無効 | `1` は他のrankへの各stepをuploadして待つ。以前のエンジンの振る舞い |
 | `TF_GLM_PROF` | 無効 | logにprofilingの行 |
 | `TF_GLM_DRAFT_CONFIDENCE`・`TF_GLM_DFLASH2_LOG`・`TF_GLM_DFLASH2_PROF` | `0.7`・無効・無効 | DFlash2のdrafter（`--drafter`）だけ |
