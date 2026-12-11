@@ -110,6 +110,28 @@ python -m glm53_tf long-input --passphrases 3 --tokens 1036859
 
 目標に合わせた行数で、promptは199,307・499,254・1,035,295 tokenになりました。基準値：199,307 tokenで合言葉を、TP=2で145.7秒、TP=3で105.0秒で見つけました。499,254 tokenでは3つ中3つで、最初のtokenまでTP=2で392.8秒、TP=3で277.9秒。1,035,295 tokenでも3つ中3つで、TP=2で917.4秒、TP=3で635.3秒、熱の待ちはありませんでした。TP=2の窓は3.9.0から1,048,576 tokenです（3.4.0まで245,760、3.5.0から524,288）。
 
+要求はeffort low（thinkingあり）で問います。[MiaAI-LabのGLM-5.3-Flashのレシピ](https://github.com/MiaAI-Lab/GLM-5.3-Flash-1210-DGX-Spark/blob/main/CHANGELOG.md)は、とても長いpromptでthinkingを切った答えをbest-effortとし、619,938 tokenの例はthinkingをonにして直したと書いています。`--effort none` でthinkingを切って問います：
+
+```sh
+python -m glm53_tf long-input --passphrases 1 --tokens 199652 --effort none
+python -m glm53_tf long-input --passphrases 3 --tokens 499622 --effort none
+python -m glm53_tf long-input --passphrases 3 --tokens 1036859 --effort none
+```
+
+thinkingを切った基準値（3.19.0の受け入れ、TP=3、3.18.0のimage）：promptは199,308・499,255・1,035,296 tokenで、thinkingありより1つ多くなりました。199,308 tokenで合言葉を見つけ、最初のtokenまで103.3秒でした。499,255 tokenでは3つ中3つで271.2秒、1,035,296 tokenでも3つ中3つで614.2秒です（エンジンの `time_to_first_token`）。長い2つのpromptは熱で6秒と10秒待ち、最も長いpromptの途中で、rank 0の[熱の上限](../../host/README.ja.md#熱で下げる上限)がホストを2,200 MHzから2,000 MHzに下げました。
+
+## toolの往復
+
+toolを1つ（`read_file`）持つ1つの会話の3つの要求で、temperature 0、effort lowです。初めの要求はファイルの最初の語を問い、toolを呼ばなければなりません。toolの結果を返し、続く次のuserの発言が最後の語を問います。番号つきのメモのsystemの発言で、会話はエンジンの2,048行のpromptのchunkの4つを越えます。
+
+```sh
+python -m glm53_tf agent-turns --out ../records/<run>/agent.jsonl
+```
+
+checkpointのEOSのid、`<|endoftext|>`・`<|user|>`・`<|observation|>` は返事を終えますが、`<|assistant|>` は終えません。エンジンは特別なtokenを返事のtextに残します。`<|assistant|>` を書いた返事はそのまま続きます。[MiaAI-Labのレシピ](https://github.com/MiaAI-Lab/GLM-5.3-Flash-1210-DGX-Spark/blob/main/CHANGELOG.md)は、modelが返事を閉じるのにそれを書くことがあり、その後に返事全体を長さの上限までもう一度書いたと報告しています。**合格の条件**：初めの返事が `read_file` を呼び、chat templateの手番の印（`<|assistant|>`・`<|user|>`・`<|observation|>`・`<|system|>`）を字で持つ返事が無く、長さで切れた返事も無いこと。cacheのtoken数は記録です。
+
+基準値（3.19.0の受け入れ、TP=3、3.18.0のimage）：初めの返事は8,729 tokenのpromptで、cacheは無く `read_file` を呼びました。2つ目（8,767 token）と3つ目（8,784 token）は、どちらも8,192 tokenをpromptのcacheから再開しました（chunkの4つ分）。答えは「Barley」と「frost.」で、手番の印を持つ返事はありませんでした。
+
 ## tool引数ゲート越しのtool
 
 1.x系の呼び方（69シナリオ、seed 42、temperature 0、parallel 1、effort low、`clear_thinking`、出力4,096 token、timeout 600秒）のtool-eval-bench（3.17.0の受け入れからは3.1.0、3.12.0の受け入れからは3.0.0、その前は2.8.0）を[ゲート](../SETUP.ja.md#6-tool引数ゲート任意)越しに：

@@ -110,6 +110,28 @@ python -m glm53_tf long-input --passphrases 3 --tokens 1036859
 
 Fitted to the targets, the prompts came to 199,307, 499,254 and 1,035,295 tokens. Reference: the passphrase found at 199,307 tokens in 145.7 s at TP=2 and 105.0 s at TP=3; 3 of 3 at 499,254 tokens with the first token after 392.8 s at TP=2 and 277.9 s at TP=3; 3 of 3 at 1,035,295 after 917.4 s at TP=2 and 635.3 s at TP=3, with no wait for heat. TP=2's window is 1,048,576 tokens from 3.9.0 (245,760 until 3.4.0, 524,288 from 3.5.0).
 
+The requests ask at effort low, with thinking on. [MiaAI-Lab's GLM-5.3-Flash recipe](https://github.com/MiaAI-Lab/GLM-5.3-Flash-1210-DGX-Spark/blob/main/CHANGELOG.md) calls thinking off best-effort on very long prompts, with thinking on as the fix for a 619,938-token case; `--effort none` asks with thinking off:
+
+```sh
+python -m glm53_tf long-input --passphrases 1 --tokens 199652 --effort none
+python -m glm53_tf long-input --passphrases 3 --tokens 499622 --effort none
+python -m glm53_tf long-input --passphrases 3 --tokens 1036859 --effort none
+```
+
+Reference with thinking off (3.19.0's acceptance at TP=3, on 3.18.0's image): the prompts came to 199,308, 499,255 and 1,035,296 tokens, one more than with thinking on; the passphrase found at 199,308 tokens with the first token after 103.3 s; 3 of 3 at 499,255 after 271.2 s; 3 of 3 at 1,035,296 after 614.2 s (the engine's `time_to_first_token`). The two longer prompts waited 6 and 10 s for heat, and rank 0's [heat cap](../../host/README.md#heat-cap) lowered its host from 2,200 to 2,000 MHz inside the longest.
+
+## A tool loop
+
+Three requests of one conversation with one tool, `read_file`, at temperature 0 and effort low: the first asks for a file's first word and must call the tool, the tool's result goes back, and a next user message asks for its last word. A system message of numbered notes puts the conversation past four of the engine's 2,048-row prompt chunks.
+
+```sh
+python -m glm53_tf agent-turns --out ../records/<run>/agent.jsonl
+```
+
+The checkpoints' EOS ids, `<|endoftext|>`, `<|user|>` and `<|observation|>`, end a reply, and `<|assistant|>` does not; the engine keeps special tokens in a reply's text. A reply that writes `<|assistant|>` goes on: [MiaAI-Lab's recipe](https://github.com/MiaAI-Lab/GLM-5.3-Flash-1210-DGX-Spark/blob/main/CHANGELOG.md) reports that the model can write it to close a reply and then wrote its whole reply again until the length cap. **Accepted when** the first reply calls `read_file`, no reply carries a turn token of the chat template as text (`<|assistant|>`, `<|user|>`, `<|observation|>`, `<|system|>`), and none ends for length. The cached tokens are a record.
+
+Reference (3.19.0's acceptance at TP=3, on 3.18.0's image): the first reply called `read_file` on 8,729 prompt tokens with none cached; the second (8,767 tokens) and the third (8,784) each resumed 8,192 from the prompt cache, four whole chunks; the answers were "Barley" and "frost.", and no reply carried a turn token.
+
 ## Tools through the tool-argument gate
 
 tool-eval-bench, 3.1.0 from 3.17.0's acceptance, 3.0.0 from 3.12.0's and 2.8.0 before it, with 1.x's invocation (69 scenarios, seed 42, temperature 0, parallel 1, effort low, `clear_thinking`, 4,096-token output, 600 s timeout), through the [gate](../SETUP.md#6-tool-argument-gate-optional):

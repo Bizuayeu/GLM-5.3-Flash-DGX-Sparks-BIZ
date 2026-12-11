@@ -6,6 +6,23 @@
 
 TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` のタグは、見出しにリリースの日付が入った節をこのファイルから公開します。2.x系の履歴は[v2/CHANGELOG.ja.md](../v2/CHANGELOG.ja.md)にあります。
 
+## 3.19.0 — 2026-12-11
+
+道具と文書の版です。imageのファイルは変わらず、3.18.0のままです（`glm53-tf3:3.18.0`、`sha256:d1a5b3ef37d4fb4af38af67655815a441bc2234a29839a7c18887094387ebb16`）。MiaAI-LabのGLM-5.3-Flashのレシピ（[MiaAI-Lab/GLM-5.3-Flash-1210-DGX-Spark](https://github.com/MiaAI-Lab/GLM-5.3-Flash-1210-DGX-Spark)）が報告している2つを、この系列のリリースに問う検査です：thinkingを切ったとても長いprompt（そのレシピはbest-effortとしています）と、chat templateの `<|assistant|>` を書いてそのまま続く返事です。
+
+### Tools
+
+- `python -m glm53_tf long-input --effort`：要求のreasoning effortで、serverの語のどれか（既定は前と同じ `low`、`none` でthinkingを切る）。行にその語が入ります。
+- `python -m glm53_tf agent-turns`：toolを1つ（`read_file`）持つ1つの会話の3つの要求です。初めの要求はそれを呼ばなければならず、toolの結果を返し、続けて次のuserの発言を送ります。各行は要求のpromptとcacheのtoken数を持ち、contentかreasoningが字で持つchat templateの手番の印（`<|assistant|>`・`<|user|>`・`<|observation|>`・`<|system|>`）を挙げます。checkpointのEOSのidは返事を `<|user|>` と `<|observation|>` で終えますが、`<|assistant|>` では終えず、エンジンは特別なtokenを返事のtextに残します。初めの返事がtoolを呼ばない、返事が手番の印を持つ、長さで切れる、のどれかで1で終わります。cacheのtoken数は記録で、合否には使いません（[検証](docs/validation.ja.md#toolの往復)）。
+
+### Accepted
+
+- 3.18.0のimageで、参照機の3台のリングでTP=3を1回起動しました。decode検査は3.17.0のhashを返し、thinkingを切っても199,308・499,255・1,035,296 tokenで合言葉をすべて見つけ、最初のtokenまで103.3・271.2・614.2秒でした。`agent-turns` は `read_file` を呼び、2つ目と3つ目の要求は8,767・8,784 tokenのpromptのうち8,192 tokenをpromptのcacheから再開し、手番の印を持つ返事はありませんでした（[検証](docs/validation.ja.md#長い入力)）。TP=2とTP=4は起動していません。
+
+### Documentation
+
+- [検証](docs/validation.ja.md)は、長い入力の合言葉をeffort low（thinkingあり）で問うことと、その横にthinkingを切った結果を書きます。新しい節の[toolの往復](docs/validation.ja.md#toolの往復)は `agent-turns` の結果を書きます。[設定](docs/configuration.ja.md#道具)と[早見表](docs/cheatsheet.ja.md#起動を確かめる)はoptionとcommandを挙げます。
+
 ## 3.18.0 — 2026-12-11
 
 ホストのツール、`create_container.sh` と `cluster.sh` の直し、文書、試験、それに台本の注釈のために作り直したimageの版です：`glm53-tf3:3.18.0`（`sha256:d1a5b3ef37d4fb4af38af67655815a441bc2234a29839a7c18887094387ebb16`）は3.17.0のエンジン（上流1.4.2そのもの、`4781e283`、同じbinary）を持ち、imageのファイルで3.17.0と違うのは `serve.sh` と `tp2.env`・`tp3.env`・`tp4.env` だけです。TP=3では3.17.0のdecode検査のhashと `bench --kinds edit` の返答を返しました。expertの形は起動が測ったもの（`factored`、3・4・12・32行は `classic`。3.17.0の起動では3・4・8・12行）です。TP=2とTP=4ではこのimageを起動しておらず、[リリースでの測定値](README.ja.md#リリースでの測定値)の数は3.17.0のimageのものです。

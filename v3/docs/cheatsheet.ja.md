@@ -116,6 +116,7 @@ python3 -m glm53_tf score-nll --url http://127.0.0.1:8095 --tokenizer /hub/<snap
 python -m glm53_tf long-input --passphrases 3 --tokens 499622
 python -m glm53_tf bench --kinds prefill,decode,edit --out ../records/<run>/bench.jsonl
 python -m glm53_tf mojibake --out ../records/<run>/mojibake.json
+python -m glm53_tf agent-turns --out ../records/<run>/agent.jsonl
 ```
 
 ## 新しいimage

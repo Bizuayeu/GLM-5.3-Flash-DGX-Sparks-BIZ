@@ -4,6 +4,23 @@
 
 The 3.x line, served by TensorFold's native engine. A `v3.*` tag publishes its section from this file once the section's heading carries the release date. The 2.x line's history is in [v2/CHANGELOG.md](../v2/CHANGELOG.md).
 
+## 3.19.0 — 2026-12-11
+
+Tools and documents. No file of the image changes; it stays 3.18.0's (`glm53-tf3:3.18.0`, `sha256:d1a5b3ef37d4fb4af38af67655815a441bc2234a29839a7c18887094387ebb16`). Two checks for what MiaAI-Lab's GLM-5.3-Flash recipe ([MiaAI-Lab/GLM-5.3-Flash-1210-DGX-Spark](https://github.com/MiaAI-Lab/GLM-5.3-Flash-1210-DGX-Spark)) reports, asked of this line's release: very long prompts with thinking off, which it calls best-effort, and a reply that writes the chat template's `<|assistant|>` and goes on.
+
+### Tools
+
+- `python -m glm53_tf long-input --effort`: the request's reasoning effort, one of the server's words (`low` by default, as before; `none` turns thinking off). The row names it.
+- `python -m glm53_tf agent-turns`: three requests of one conversation with one tool, `read_file`: the first must call it, the tool's result goes back, then a next user message. Each row gives the request's prompt and cached tokens and names the chat template's turn tokens (`<|assistant|>`, `<|user|>`, `<|observation|>`, `<|system|>`) its content or reasoning carries as text. The checkpoints' EOS ids end a reply at `<|user|>` and `<|observation|>` but not at `<|assistant|>`, and the engine keeps special tokens in a reply's text. Exit 1 when the first reply calls no tool, a reply carries a turn token or ends for length; the cached tokens are recorded, not judged ([validation](docs/validation.md#a-tool-loop)).
+
+### Accepted
+
+- On 3.18.0's image, one launch at TP=3 on the reference ring of three: the decode check gave 3.17.0's hashes; with thinking off every passphrase was found at 199,308, 499,255 and 1,035,296 tokens, the first token after 103.3, 271.2 and 614.2 s; `agent-turns` called `read_file`, its second and third requests resumed 8,192 of 8,767 and 8,784 prompt tokens from the prompt cache, and no reply carried a turn token ([validation](docs/validation.md#long-inputs)). TP=2 and TP=4 were not launched.
+
+### Documentation
+
+- [Validation](docs/validation.md) says the long inputs' passphrases are asked at effort low, with thinking on, and gives thinking off's result beside them; its new section, [a tool loop](docs/validation.md#a-tool-loop), gives `agent-turns`' result. The [configuration](docs/configuration.md#tools) and the [cheatsheet](docs/cheatsheet.md#checking-a-launch) name the option and the command.
+
 ## 3.18.0 — 2026-12-11
 
 Fixes in the host tools, `create_container.sh` and `cluster.sh`, documents, tests, and an image rebuilt for its scripts' comments: `glm53-tf3:3.18.0` (`sha256:d1a5b3ef37d4fb4af38af67655815a441bc2234a29839a7c18887094387ebb16`) holds 3.17.0's engine (upstream 1.4.2 itself, `4781e283`, the same binary), and of the image's files only `serve.sh` and `tp2.env`, `tp3.env` and `tp4.env` differ from 3.17.0's. At TP=3 it gave 3.17.0's decode-check hashes and `bench --kinds edit` reply, its experts in the form its start timed (`factored`, `classic` at 3, 4, 12 and 32 rows, where 3.17.0's launch had 3, 4, 8 and 12); TP=2 and TP=4 were not launched on it, and the figures of [measured on the release](README.md#measured-on-the-release) are 3.17.0's image's.
