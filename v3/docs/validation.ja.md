@@ -112,7 +112,7 @@ python -m glm53_tf long-input --passphrases 3 --tokens 1036859
 
 ## tool引数ゲート越しのtool
 
-1.x系の呼び方（69シナリオ、seed 42、temperature 0、parallel 1、effort low、`clear_thinking`、出力4,096 token、timeout 600秒）のtool-eval-bench（3.12.0の受け入れからは3.0.0、その前は2.8.0）を[ゲート](../SETUP.ja.md#6-tool引数ゲート任意)越しに：
+1.x系の呼び方（69シナリオ、seed 42、temperature 0、parallel 1、effort low、`clear_thinking`、出力4,096 token、timeout 600秒）のtool-eval-bench（3.17.0の受け入れからは3.1.0、3.12.0の受け入れからは3.0.0、その前は2.8.0）を[ゲート](../SETUP.ja.md#6-tool引数ゲート任意)越しに：
 
 ```sh
 tool-eval-bench run --model glm-tf --base-url http://127.0.0.1:8896 --format openai \

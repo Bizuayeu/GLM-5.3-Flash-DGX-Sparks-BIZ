@@ -112,7 +112,7 @@ Fitted to the targets, the prompts came to 199,307, 499,254 and 1,035,295 tokens
 
 ## Tools through the tool-argument gate
 
-tool-eval-bench, 3.0.0 from 3.12.0's acceptance and 2.8.0 before it, with 1.x's invocation (69 scenarios, seed 42, temperature 0, parallel 1, effort low, `clear_thinking`, 4,096-token output, 600 s timeout), through the [gate](../SETUP.md#6-tool-argument-gate-optional):
+tool-eval-bench, 3.1.0 from 3.17.0's acceptance, 3.0.0 from 3.12.0's and 2.8.0 before it, with 1.x's invocation (69 scenarios, seed 42, temperature 0, parallel 1, effort low, `clear_thinking`, 4,096-token output, 600 s timeout), through the [gate](../SETUP.md#6-tool-argument-gate-optional):
 
 ```sh
 tool-eval-bench run --model glm-tf --base-url http://127.0.0.1:8896 --format openai \
