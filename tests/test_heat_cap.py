@@ -369,6 +369,22 @@ class WatchTests(HeatCapCase):
         self.assertEqual(gate.last_row()["acpi_c"], [60.0])
         self.assertEqual(len(self.cap.tail_rows(self.dir.name)), 1)
 
+    def test_a_failed_state_write_leaves_no_temporary_file(self):
+        # /run keeps what the tool leaves there until the next boot.
+        for step in ("chmod", "replace"):
+            with self.subTest(failing=step):
+                err = io.StringIO()
+                with (
+                    patch.object(self.cap.os, step, side_effect=OSError("no room")),
+                    redirect_stderr(err),
+                ):
+                    self.cap.write_state(self.state, {"mhz": 2200})
+                self.assertIn("cannot write the state: no room", err.getvalue())
+                left = [p.name for p in Path(self.dir.name).iterdir()]
+                self.assertEqual(
+                    [name for name in left if name.startswith(".gb10-heat-cap.")], []
+                )
+
     def test_the_state_file_holds_the_cap_and_status_prints_it(self):
         write_rows(self.dir.name, row([60.0]))
         smi, watch = Smi(), self.watch()

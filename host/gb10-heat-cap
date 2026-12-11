@@ -201,7 +201,9 @@ def record(log_dir, event):
 
 
 def write_state(path, state):
-    """Replace the state file in one step, readable by every user."""
+    """Replace the state file in one step, readable by every user; a failed write
+    leaves no temporary file in the state file's directory."""
+    temporary = None
     try:
         fd, temporary = tempfile.mkstemp(
             dir=os.path.dirname(path) or ".", prefix=".gb10-heat-cap."
@@ -214,6 +216,11 @@ def write_state(path, state):
         os.replace(temporary, path)
     except OSError as error:
         print(f"cannot write the state: {error}", file=sys.stderr, flush=True)
+        if temporary is not None:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
 
 
 def status(path):
