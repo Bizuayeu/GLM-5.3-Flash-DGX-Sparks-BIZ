@@ -6,6 +6,37 @@
 
 TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` のタグは、見出しにリリースの日付が入った節をこのファイルから公開します。2.x系の履歴は[v2/CHANGELOG.ja.md](../v2/CHANGELOG.ja.md)にあります。
 
+## 3.18.0 — 2026-12-11
+
+ホストのツール、`create_container.sh` と `cluster.sh` の直し、文書、試験、それに台本の注釈のために作り直したimageの版です：`glm53-tf3:3.18.0`（`sha256:d1a5b3ef37d4fb4af38af67655815a441bc2234a29839a7c18887094387ebb16`）は3.17.0のエンジン（上流1.4.2そのもの、`4781e283`、同じbinary）を持ち、imageのファイルで3.17.0と違うのは `serve.sh` と `tp2.env`・`tp3.env`・`tp4.env` だけです。TP=3では3.17.0のdecode検査のhashと `bench --kinds edit` の返答を返しました。expertの形は起動が測ったもの（`factored`、3・4・12・32行は `classic`。3.17.0の起動では3・4・8・12行）です。TP=2とTP=4ではこのimageを起動しておらず、[リリースでの測定値](README.ja.md#リリースでの測定値)の数は3.17.0のimageのものです。
+
+### Fixes
+
+- [ホストのツール](../host/README.ja.md)：`gb10-telemetry`・`cool-gate`・`thermal-watch` は、空か空白だけの `GB10_TELEMETRY_DIR` を、`gb10-heat-cap` と同じくunsetと読みます。これまでは記録係が作業中のディレクトリに記録を書き、他の2つはそこを読んでいました。
+- `thermal-watch` は、`docker exec` の確かめが失敗したり詰まったりしても見張りを続けます：その回は `check-failed` と書き、確かめはどれも1回の2秒に収め、エンジンの数が0か、`docker inspect` がcontainerは止まったか無いと言った時に終わります（v3のメモリの見張りの3.13.0からの読み方）。これまでは最初の失敗で終わり、それはメモリが足りない時に起きやすいものでした。
+- `gb10-heat-cap` は、状態の書き込みに失敗しても `/run` に一時ファイル `.gb10-heat-cap.*` を残しません。
+- `create_container.sh` は、dockerがmountする前にWORKのフォルダを作ります。rootfulのdockerは、無いフォルダをrootの持ち物で作っていました（参照機で3.17.0の台本：`root:root` になり、`rank.env` を書けませんでした）。
+- `cluster.sh` は、rankのファイルが別の鍵を名指すホスト（値のある `TF_RANK_SECRET_FILE` の行）を `serve.sh` に任せます。注釈と[手順書](SETUP.ja.md#4-各ホストのcontainerとrankのファイル)のとおりで、これまではそういうホストも `WORK/rank.key` が無いと断っていました。
+
+### Image and launch
+
+- `serve.sh` とリリースのファイルは、それぞれの決まりを1回だけ書きます：リリースのファイルはrankのファイルの行と空の値について `serve.sh` の頭を指し、on/offの設定はloopが読み頭が名指す1つの並び（`onoff`）になり、注釈はリリースのファイルの鍵やTPごとの既定のcheckpointを言い直しません。`serve.sh` の引数・環境・起動の行・断りは、どのTPでも3.17.0と同じです（24通り）。
+
+### Documentation
+
+- 3.17.0の既定：[手順書](SETUP.ja.md#5-起動)の起動の行は、`copies` と `copy-share` を、リリースのファイルのとおりどのTPでも0とします（1と書いていました）。[設定](docs/configuration.ja.md#rank-0のserver)は、`serve.sh` が空の値を断るon/offの設定7つを挙げます。
+- 3.16.0と3.17.0の受け入れでrank 0のホストを2,000 MHzに下げたのは[熱の上限](../host/README.ja.md#熱で下げる上限)（`gb10-heat-cap`）です：READMEの測定値、[前の版の測定値](docs/measurements.ja.md#3160)、[検証](docs/validation.ja.md)は「熱の見張り」（エンジンを止める見張りと同じ名）と書いていたところで熱の上限を名指し、[ベンチマークの方法](docs/benchmarks.ja.md#ホストと条件)は3.16.0からの条件に数え、ホストのツールの頁は、入れたホストでは長く続くdecodeの熱も守ると書きます。
+- 3.16.0のTP=4のstop文字列の要求は、3.12.0と同じく1,207 tokenで終わりました。[前の版の測定値](docs/measurements.ja.md#3160)は上限まで続くと書いていました。READMEの検証へのlinkは、検証が持つTP=3の振る舞いに付けました。3.12.0の節は、#2864が上流1.2.8で入ったと書きます。
+- 3.17.0で動いた事実：検証のtool-eval-benchの版（3.1.0）とeditの返答のround、手順書のTP=3・TP=4でのJammed XSFP4 NZ5の文、[設計判断](docs/decisions.ja.md)のFP8のlatent cache（3.17.0の試しと、`TF_KV_PAGES=on` ならpoolのpageを使うこと）、設定のreserveの行（3.17.0の最低の `MemAvailable`）、空の `PARALLEL=`（TP=2とTP=3で受け入れ済み）、4台のリングで `split` が起動しない訳（3.16.0のエンジンからrankが断り、`gather` を名指す）と、TP=4のdecodeのgridが付けた `TF_GLM_PROMPT_TAIL` の行。READMEのpoolの段は起動後の空きを3.16.0の受け入れに区切り、file treeは `engine.lock.json` が固定するものを書きます。
+- [運用](docs/operations.ja.md)は、ホストの `WORK/rank.key` が無いか他のユーザーに開いている時の `cluster.sh` の断りを名指し、検証は、同時の要求の検査の上流の2つのfileをどこから回すかを書きます。
+- 数は一つの頁に：設計判断のNaNのscoreと写しの行は、リリースのimageの数をREADMEへのlinkにし、[ホストの準備](../docs/hosts.ja.md#gpuクロックの上限)は熱の上限の線の元の測定をホストのツールの頁へのlinkにし、全ての参照機が起動時にクロックの上限を入れると書きます。ベンチマークの方法は、TP=2の対が4台のリングの2台だと書きます。
+- [リポジトリのREADME](../README.ja.md)は3.x系の3つのcheckpointがNVIDIAの契約の下にあると書き、[商用利用・改造・再配布の整理](../docs/licensing.ja.md)はimageのFFmpegのbit-stream filterを名指し、日本語のホストのツールの頁はツールを2つと数えなくなり、検証のeffortのlinkはrankのファイルの行へ向き、`nccl_probe.py` のhelpは1.x系の `server plan` を名指します。
+
+### Repository
+
+- 注釈と頁が繰り返すものを試験が固定します：exampleの熱・visionと `WORK` の既定を `serve.sh` と `cluster.sh` に、`serve.sh` のreasoning effortとwireのportとplanのtimeoutを起動して、ホストのツールどうしの写し（`last_row`・`hottest`・古さの限度・末尾の読み・起動時のunitのクロックの幅）を、Pythonのホストのツールが全てCIの根のruffの2つの段にあることを、`nccl_probe.py` の集団通信と報告を（`/proc/self/maps` のある所で、代役のtorchで回して）。
+- `config.py` はcheckpointのlock・名・`--checkpoint` のhelpを1つの表から読み（helpは同じ）、checkpointごとの試験はその表を回り、鍵の文字の試験は式でなく断りの文を読み、`nccl_probe.py` の `main` は1回の流れの部分ごとのhelperに分かれます（呼び出しと報告は同じ）。熱の上限の試験の名は確かめる中身を言い、v3の試験は全てのcheckpointと言い、TP=2のexampleの `NCCL_PORT` の注釈は `--master-port` も名指します。
+
 ## 3.17.0 — 2026-12-11
 
 エンジンを、この系列のcommitを持たない上流のTensorFold v1.4.2そのもの（`4781e283`）へ移します。上流がoffに保つswitchのうちDSAの索引のNaNのscoreを、全てのリリースのファイルでonにし、確かめる写しのdraftは、受け入れで1本のstreamを遅くしたので上流と同じくoffと書きます。どのgroupもrankどうしの鍵が要るようになります。checkpointは3.16.0のままで、TP=2はJammed XSFP4 NZ5、TP=3とTP=4はXSFP4です。imageは `glm53-tf3:3.17.0`（`sha256:0aa5348a25cbddba3f3134574337c0c90a9568ae6ca977a35657a0605263677d`）です。

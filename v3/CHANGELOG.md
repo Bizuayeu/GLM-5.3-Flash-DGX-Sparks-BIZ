@@ -4,6 +4,37 @@
 
 The 3.x line, served by TensorFold's native engine. A `v3.*` tag publishes its section from this file once the section's heading carries the release date. The 2.x line's history is in [v2/CHANGELOG.md](../v2/CHANGELOG.md).
 
+## 3.18.0 — 2026-12-11
+
+Fixes in the host tools, `create_container.sh` and `cluster.sh`, documents, tests, and an image rebuilt for its scripts' comments: `glm53-tf3:3.18.0` (`sha256:d1a5b3ef37d4fb4af38af67655815a441bc2234a29839a7c18887094387ebb16`) holds 3.17.0's engine (upstream 1.4.2 itself, `4781e283`, the same binary), and of the image's files only `serve.sh` and `tp2.env`, `tp3.env` and `tp4.env` differ from 3.17.0's. At TP=3 it gave 3.17.0's decode-check hashes and `bench --kinds edit` reply, its experts in the form its start timed (`factored`, `classic` at 3, 4, 12 and 32 rows, where 3.17.0's launch had 3, 4, 8 and 12); TP=2 and TP=4 were not launched on it, and the figures of [measured on the release](README.md#measured-on-the-release) are 3.17.0's image's.
+
+### Fixes
+
+- [Host tools](../host/README.md): `gb10-telemetry`, `cool-gate` and `thermal-watch` read an empty or blank `GB10_TELEMETRY_DIR` as unset, as `gb10-heat-cap` did; the logger wrote its record into its working directory and the other two read that one.
+- `thermal-watch` keeps watching when a `docker exec` check fails or stalls: such a round writes `check-failed`, every check is bounded by the round's 2 s, and the watch ends when the engine count is 0 or `docker inspect` says the container is stopped or gone, as v3's memory guard reads it from 3.13.0. It ended on the first failed check, which a short memory makes likely.
+- `gb10-heat-cap` leaves no temporary `.gb10-heat-cap.*` in `/run` when a state write fails.
+- `create_container.sh` makes the WORK folder before docker mounts it. A rootful docker made a missing one owned by root (3.17.0's script on a reference host: `root:root`, and `rank.env` could not be written into it).
+- `cluster.sh` leaves a host whose rank file names another key (a `TF_RANK_SECRET_FILE` line with a value) to `serve.sh`, as its comment and the [setup](SETUP.md#4-container-and-rank-file-on-each-host) said; it refused such a host without `WORK/rank.key`.
+
+### Image and launch
+
+- `serve.sh` and the release files say each rule once: the release files point to `serve.sh`'s head for a rank file's lines and empty values, the on/off settings are one list (`onoff`) that the loop reads and the head names, and the comments no longer restate the release files' keys or the default checkpoint by TP size. `serve.sh`'s arguments, environment, start line and refusals are 3.17.0's at every TP size (24 cases).
+
+### Documentation
+
+- 3.17.0's defaults: the [setup](SETUP.md#5-start)'s start line gives `copies` and `copy-share` as 0 at every size, as the release files write them, where it said 1; the [configuration](docs/configuration.md#rank-0s-server) lists the seven on/off settings `serve.sh` refuses empty.
+- The [heat cap](../host/README.md#heat-cap) (`gb10-heat-cap`) is what lowered rank 0's host to 2,000 MHz in 3.16.0's and 3.17.0's acceptances: the README's measured part, the [earlier releases](docs/measurements.md#3160) and the [validation](docs/validation.md) name it where they said a heat watcher (in Japanese, the thermal watch's name), the [benchmark method](docs/benchmarks.md#hosts-and-conditions) counts it among the conditions from 3.16.0, and the host tools' page says it guards a long run of decoding too on a host that runs it.
+- 3.16.0's stop-string request at TP=4 ended after 1,207 tokens, as 3.12.0's did; the [earlier releases](docs/measurements.md#3160) said it ran to its limit, and the README's link to validation now sits on the TP=3 behaviour, which validation holds. 3.12.0's part says #2864 came with upstream 1.2.8.
+- Facts that moved with 3.17.0: the validation's tool-eval-bench version (3.1.0) and edit-reply rounds; the setup's sentence on Jammed XSFP4 NZ5 at TP=3 and TP=4; the [decisions](docs/decisions.md) on the FP8 latent cache (3.17.0's trial, and that with `TF_KV_PAGES=on` it takes the pool's pages); the configuration's reserve row (3.17.0's lowest `MemAvailable`), its empty `PARALLEL=` (accepted at TP=2 and TP=3), its reason `split` does not start on a ring of four (from 3.16.0's engine the ranks refuse it, naming `gather`) and a row for `TF_GLM_PROMPT_TAIL`, which the TP=4 decode grids set; the README's pool paragraph scopes its free memory after load to 3.16.0's acceptance, and its file tree says what `engine.lock.json` pins.
+- The [operations](docs/operations.md) name `cluster.sh`'s refusal when a host's `WORK/rank.key` is missing or open to other users, and the validation says where the concurrency check's two upstream files run from.
+- A figure has one page: the decisions' rows on the index's NaN scores and the copies link the README for the release image's figures, and [host preparation](../docs/hosts.md#gpu-clock-cap) links the host tools' page for the measurements behind the heat cap's lines and says every reference host applies the clock cap at boot; the benchmark method says TP=2's pair is two of the ring of four.
+- The [repository README](../README.md) says 3.x's three checkpoints are under the NVIDIA agreement, the [licensing guide](../docs/licensing.md) names the image's FFmpeg bit-stream filters, the Japanese host tools' page no longer counts two tools, the validation's effort link goes to the rank file's row, and `nccl_probe.py`'s help names 1.x's `server plan`.
+
+### Repository
+
+- Tests pin what comments and pages repeat: the examples' heat, vision and `WORK` defaults against `serve.sh` and `cluster.sh`; `serve.sh`'s reasoning effort and the wire's port and plan timeout at run time; the host tools' copies of each other (`last_row`, `hottest`, the stale limit, the tail and the boot unit's clock range); every Python host tool in both of CI's root ruff runs; and `nccl_probe.py`'s collectives and report, run with a stand-in torch where `/proc/self/maps` exists.
+- `config.py` reads the checkpoints' locks, names and `--checkpoint` help from one table (the help is the same), the per-checkpoint tests walk it, the key's text tests read the refusals rather than the expressions that make them, and `nccl_probe.py`'s `main` is in helpers, one a part of the run (its calls and report the same). The heat cap's test names say what they check, the v3 tests speak of every checkpoint, and the TP=2 examples' `NCCL_PORT` comment names `--master-port`.
+
 ## 3.17.0 — 2026-12-11
 
 The engine moves onto upstream TensorFold v1.4.2 itself (`4781e283`), with no commit of this line's; every release file turns on one switch that upstream keeps off, the DSA index's NaN scores, and writes the verified copies as drafts off, as upstream keeps them, after the acceptance found them slowing one stream; and every group needs the ranks' key. The checkpoints are 3.16.0's: Jammed XSFP4 NZ5 at TP=2 and XSFP4 at TP=3 and TP=4. The image is `glm53-tf3:3.17.0` (`sha256:0aa5348a25cbddba3f3134574337c0c90a9568ae6ca977a35657a0605263677d`).
