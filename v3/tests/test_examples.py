@@ -48,6 +48,31 @@ class ExampleFileTests(unittest.TestCase):
                     self.assertNotIn(name, values)
 
 
+class ExampleDefaultsTests(unittest.TestCase):
+    """The defaults the examples' comments give are the scripts' own."""
+
+    def test_every_rank_file_gives_serve_shs_heat_and_vision_defaults(self):
+        serve = (LINE / "scripts/serve.sh").read_text(encoding="utf-8")
+        high, low = re.search(
+            r"TF_HEAT_HIGH=\$\{TF_HEAT_HIGH-(\d+)\} TF_HEAT_LOW=\$\{TF_HEAT_LOW-(\d+)\}",
+            serve,
+        ).groups()
+        vision = re.search(r"\nvision=\$\{VISION-(\d)\}\n", serve)[1]
+        for path in sorted(EXAMPLES.glob("tp*-rank*.env")):
+            with self.subTest(example=path.name):
+                text = path.read_text(encoding="utf-8")
+                self.assertIn(f"# TF_HEAT_HIGH={high} ", text)
+                self.assertIn(f"serve.sh's heat defaults ({high}, {low})", text)
+                self.assertIn(f"(serve.sh: --vision; default {vision}:", text)
+
+    def test_every_cluster_file_gives_cluster_shs_work_folder(self):
+        cluster = (LINE / "scripts/cluster.sh").read_text(encoding="utf-8")
+        work = re.search(r"\nWORK=\$\{WORK:-'([^']+)'\}\n", cluster)[1]
+        for path in sorted(EXAMPLES.glob("cluster.*.env")):
+            with self.subTest(example=path.name):
+                self.assertIn(f"# WORK='{work}' ", path.read_text(encoding="utf-8"))
+
+
 class RingOfFourTests(unittest.TestCase):
     """The reference ring of four at TP=4: 04 -> 05 -> 07 -> 06 -> 04, with no cable across."""
 
