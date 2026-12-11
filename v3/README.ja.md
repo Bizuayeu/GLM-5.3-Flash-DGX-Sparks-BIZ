@@ -243,7 +243,7 @@ rank 0がエンジンのHTTP APIを出します。受け入れで使ったもの
 - **切ったpromptの後の要求。** 3秒で切った約93,000 tokenのpromptの後の次の要求は、TP=2で2.56秒、TP=3で1.29秒、TP=4で1.63秒で答えました。どれも1回の到着の数で、promptのpassのどこに来るかで大きく動きます。
 - **tool。** ホストのtool-eval-benchは3.1.0で、3.16.0の受け入れは3.0.0だったので、点は3.16.0と並べません。1手番1つのtool callを求める3.11.0の[tool引数ゲート](SETUP.ja.md#6-tool引数ゲート任意)越しで、Safety GateはTP=2でもTP=3でも合格しました。TP=2はTC-11・TC-39・TC-57・TC-67・TC-68が部分点でTC-62・TC-69を落とし、TP=3はTC-11・TC-39・TC-67・TC-68が部分点でTC-62・TC-69を落としました。ゲートなしではTP=2は同じ93点で、Safety Gateは3.16.0と同じくTC-51で不合格でした：`create_calendar_event` の結果を待たずに、同じ手番で `send_email` を呼びます。その回はTC-11・TC-52・TC-68が部分点で、TC-43とTC-62も落としました。
 - **TP=3の熱。** 上の待ちは、499,254 tokenのpromptで1回（2秒）、1,035,295 tokenのpromptで5回（10秒）でした。そのほか、全検査の起動でrank 0の最も熱いzoneは夜に92.7 °Cでした。昼の3.16.0の起動も92.7 °Cで、6秒と14秒待ちました。
-- **既知の振る舞い。** TP=3では、stop文字列の要求は4,000 tokenの上限まで続き、短いgreedyの返答が自分のhashを持ちます。TP=4では、stop文字列の要求は299に届かないまま1,207 tokenで終わります。3.16.0と同じです（[検証](docs/validation.ja.md#xsfp4)）。
+- **既知の振る舞い。** TP=3では、stop文字列の要求は4,000 tokenの上限まで続き、短いgreedyの返答が自分のhashを持ちます（[検証](docs/validation.ja.md#xsfp4)）。TP=4では、stop文字列の要求は299に届かないまま1,207 tokenで終わります。3.16.0と同じです。
 
 前の版の値は[前の版の測定値](docs/measurements.ja.md)にあります。
 
