@@ -57,7 +57,7 @@ Apacheで許諾する対象は補助重みであり、モデルが再現する�
 
 ## コンテナとハーネスの扱い
 
-ライセンス管理を単純にする推奨配布形態は、**このソース・固定参照・ビルド手順を配り、利用者が重み・公式ベースイメージ・ハーネスを取得する形**です。完成イメージを顧客やレジストリへ再配布する場合は、CUDA等の再配布可能コンポーネントと適用条件を実イメージで確認します。[CUDA 13.0のSDK契約](https://docs.nvidia.com/cuda/archive/13.0.0/eula/index.html)は確認先の一つであり、全依存物の配布許諾の代わりではありません。LinuxディストリビューションのGPL等の条件も残ります。3.x系のイメージはFFmpeg（LGPL-2.1以降、エンジンの `libtfvideo.so` の中、decoder・demuxer・muxerで、encoderは無し）も含みます：イメージを再配布する人は、LGPLの原文とFFmpegのソース（固定したリリースのtarball）を添え、配布先でのH.264とHEVCのdecodeの特許（著作権のライセンスでは扱われません）を確認します。
+ライセンス管理を単純にする推奨配布形態は、**このソース・固定参照・ビルド手順を配り、利用者が重み・公式ベースイメージ・ハーネスを取得する形**です。完成イメージを顧客やレジストリへ再配布する場合は、CUDA等の再配布可能コンポーネントと適用条件を実イメージで確認します。[CUDA 13.0のSDK契約](https://docs.nvidia.com/cuda/archive/13.0.0/eula/index.html)は確認先の一つであり、全依存物の配布許諾の代わりではありません。LinuxディストリビューションのGPL等の条件も残ります。3.x系のイメージはFFmpeg（LGPL-2.1以降、エンジンの `libtfvideo.so` の中、decoder・demuxer・muxerとVP9のsuperframeのbit-stream filterで、encoderは無し）も含みます：イメージを再配布する人は、LGPLの原文とFFmpegのソース（固定したリリースのtarball）を添え、配布先でのH.264とHEVCのdecodeの特許（著作権のライセンスでは扱われません）を確認します。
 
 ZCodeは[独自の利用規約](https://zcode.z.ai/en/terms)、Claude Codeは[本体LICENSEが参照するAnthropicの契約](https://github.com/anthropics/claude-code/blob/main/LICENSE.md)に従います。接続設定や独自の補助コードがApacheであっても、ハーネス本体をApacheへ再ライセンスできません。ローカルGLMの利用条件と、有料クラウドプランの利用条件を混同しないでください。
 
