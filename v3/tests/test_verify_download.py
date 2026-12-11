@@ -117,25 +117,20 @@ class VerifyDownloadTests(unittest.TestCase):
                 self.assertIn("--fail-on-missing-files", command)
                 self.assertIn("--fail-on-extra-files", command)
 
-    def test_jammed_verifies_its_own_model_and_revision(self):
-        model, revision, folder = config.checkpoint("jammed", self.state)
-        folder.mkdir()
-        record = {"model": model, "revision": revision, "status": "complete"}
-        (folder / STATUS_FILE).write_text(json.dumps(record))
-        code, saved, run, _ = self.run_main(which=("--checkpoint", "jammed"))
-        self.assertEqual(code, 0)
-        self.assertEqual(saved["model"], model)
-        self.assertEqual(run.call_args.args[0][3:6], [model, "--revision", revision])
-
-    def test_nz5_verifies_its_own_model_and_revision(self):
-        model, revision, folder = config.checkpoint("nz5", self.state)
-        folder.mkdir()
-        record = {"model": model, "revision": revision, "status": "complete"}
-        (folder / STATUS_FILE).write_text(json.dumps(record))
-        code, saved, run, _ = self.run_main(which=("--checkpoint", "nz5"))
-        self.assertEqual(code, 0)
-        self.assertEqual(saved["model"], model)
-        self.assertEqual(run.call_args.args[0][3:6], [model, "--revision", revision])
+    def test_each_other_checkpoint_verifies_its_own_model_and_revision(self):
+        # The tests above verify xsfp4, the --checkpoint run_main gives by default.
+        for name in ("jammed", "nz5"):
+            with self.subTest(checkpoint=name):
+                model, revision, folder = config.checkpoint(name, self.state)
+                folder.mkdir()
+                record = {"model": model, "revision": revision, "status": "complete"}
+                (folder / STATUS_FILE).write_text(json.dumps(record))
+                code, saved, run, _ = self.run_main(which=("--checkpoint", name))
+                self.assertEqual(code, 0)
+                self.assertEqual(saved["model"], model)
+                self.assertEqual(
+                    run.call_args.args[0][3:6], [model, "--revision", revision]
+                )
 
     def test_tp2_verifies_nz5_the_checkpoint_it_serves(self):
         model, revision, folder = config.checkpoint("nz5", self.state)

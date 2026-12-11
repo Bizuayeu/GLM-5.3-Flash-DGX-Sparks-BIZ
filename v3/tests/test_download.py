@@ -92,20 +92,12 @@ class BackgroundTests(unittest.TestCase):
                     self.background("--checkpoint", name)
                 self.assertEqual(raised.exception.code, 2)
 
-    def test_an_xsfp4_job_passes_its_checkpoint_on_and_logs_in_its_folder(self):
-        popen, logs = self.background("--checkpoint", "xsfp4")
-        self.assertEqual(logs, ["xsfp4/download.log"])
-        self.assertEqual(popen.call_args.args[0][-2:], ["--checkpoint", "xsfp4"])
-
-    def test_a_jammed_job_passes_its_checkpoint_on_and_logs_in_its_folder(self):
-        popen, logs = self.background("--checkpoint", "jammed")
-        self.assertEqual(logs, ["jammed/download.log"])
-        self.assertEqual(popen.call_args.args[0][-2:], ["--checkpoint", "jammed"])
-
-    def test_an_nz5_job_passes_its_checkpoint_on_and_logs_in_its_folder(self):
-        popen, logs = self.background("--checkpoint", "nz5")
-        self.assertEqual(logs, ["nz5/download.log"])
-        self.assertEqual(popen.call_args.args[0][-2:], ["--checkpoint", "nz5"])
+    def test_each_checkpoints_job_passes_it_on_and_logs_in_its_folder(self):
+        for name in config.CHECKPOINTS:
+            with self.subTest(checkpoint=name):
+                popen, logs = self.background("--checkpoint", name)
+                self.assertEqual(logs, [f"{name}/download.log"])
+                self.assertEqual(popen.call_args.args[0][-2:], ["--checkpoint", name])
 
     def test_a_tp_fetches_the_checkpoint_that_tp_serves_by_default(self):
         # From 3.16.0: Jammed XSFP4 NZ5 at TP=2, XSFP4 at TP=3 and TP=4 (config/tp*.env).
@@ -290,32 +282,16 @@ class DownloadTests(unittest.TestCase):
         self.assertEqual(status["status"], "complete")
         self.assertEqual((status["file_count"], status["weight_shards"]), (2, 1))
 
-    def test_xsfp4_records_its_own_model_and_revision_in_its_own_folder(self):
-        code, status = self.run_download(which="xsfp4")
-        model, revision, _ = config.checkpoint("xsfp4", Path("state"))
-        self.assertIsNone(code)
-        self.assertEqual(
-            (status["model"], status["revision"], status["status"]),
-            (model, revision, "complete"),
-        )
-
-    def test_nz5_records_its_own_model_and_revision_in_its_own_folder(self):
-        code, status = self.run_download(which="nz5")
-        model, revision, _ = config.checkpoint("nz5", Path("state"))
-        self.assertIsNone(code)
-        self.assertEqual(
-            (status["model"], status["revision"], status["status"]),
-            (model, revision, "complete"),
-        )
-
-    def test_jammed_records_its_own_model_and_revision_in_its_own_folder(self):
-        code, status = self.run_download(which="jammed")
-        model, revision, _ = config.checkpoint("jammed", Path("state"))
-        self.assertIsNone(code)
-        self.assertEqual(
-            (status["model"], status["revision"], status["status"]),
-            (model, revision, "complete"),
-        )
+    def test_each_checkpoint_records_its_own_model_and_revision_in_its_own_folder(self):
+        for name in config.CHECKPOINTS:
+            with self.subTest(checkpoint=name):
+                code, status = self.run_download(which=name)
+                model, revision, _ = config.checkpoint(name, Path("state"))
+                self.assertIsNone(code)
+                self.assertEqual(
+                    (status["model"], status["revision"], status["status"]),
+                    (model, revision, "complete"),
+                )
 
     def test_another_revision_fails_the_job(self):
         code, status = self.run_download(sha="0" * 40)

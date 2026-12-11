@@ -60,23 +60,19 @@ class CheckpointTests(unittest.TestCase):
             ):
                 config.checkpoint(name, Path("state"))
 
-    def test_xsfp4_is_its_own_full_revision_in_its_own_state_folder(self):
-        model, revision, state = config.checkpoint("xsfp4", Path("state"))
-        self.assertEqual(model, "Bizuayeu/GLM-5.3-Flash-XSFP4")
-        self.assertRegex(revision, r"^[0-9a-f]{40}$")
-        self.assertEqual(state, Path("state/xsfp4"))
-
-    def test_jammed_is_its_own_full_revision_in_its_own_state_folder(self):
-        model, revision, state = config.checkpoint("jammed", Path("state"))
-        self.assertEqual(model, "Bizuayeu/GLM-5.3-Flash-Jammed-XSFP4")
-        self.assertRegex(revision, r"^[0-9a-f]{40}$")
-        self.assertEqual(state, Path("state/jammed"))
-
-    def test_nz5_is_its_own_full_revision_in_its_own_state_folder(self):
-        model, revision, state = config.checkpoint("nz5", Path("state"))
-        self.assertEqual(model, "Bizuayeu/GLM-5.3-Flash-Jammed-XSFP4-NZ5")
-        self.assertRegex(revision, r"^[0-9a-f]{40}$")
-        self.assertEqual(state, Path("state/nz5"))
+    def test_each_checkpoint_is_its_own_full_revision_in_its_own_state_folder(self):
+        models = {
+            "xsfp4": "Bizuayeu/GLM-5.3-Flash-XSFP4",
+            "jammed": "Bizuayeu/GLM-5.3-Flash-Jammed-XSFP4",
+            "nz5": "Bizuayeu/GLM-5.3-Flash-Jammed-XSFP4-NZ5",
+        }
+        self.assertEqual(tuple(models), config.CHECKPOINTS)
+        for name, expected in models.items():
+            with self.subTest(checkpoint=name):
+                model, revision, state = config.checkpoint(name, Path("state"))
+                self.assertEqual(model, expected)
+                self.assertRegex(revision, r"^[0-9a-f]{40}$")
+                self.assertEqual(state, Path("state") / name)
 
     def test_both_tools_explain_the_checkpoint_choice(self):
         import contextlib
