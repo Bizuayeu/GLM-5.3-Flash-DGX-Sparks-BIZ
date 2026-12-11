@@ -4,8 +4,9 @@ Run one process per GPU host with matching head/port/world size and an explicit 
 fabric environment. Record every result and transport log; timings include Python
 dispatch and synchronization. No data download or network configuration occurs.
 On a three-node ring, run it once with --world-size 3 over the launch's environment,
-and once per link with --world-size 2: `server plan` lists each ring rank's links
-with the pair's head, the rank in the pair and the environment naming that link.
+and once per link with --world-size 2: 1.x's `python -m glm53_setup server plan`
+lists each ring rank's links with the pair's head, the rank in the pair and the
+environment naming that link.
 """
 
 import argparse
