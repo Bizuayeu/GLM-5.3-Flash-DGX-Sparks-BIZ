@@ -225,6 +225,7 @@ class RunTests(unittest.TestCase):
             row,
             {
                 "passphrases": 1,
+                "effort": "low",
                 "lines": 8806,
                 "tokens": None,
                 "prompt_tokens": 199652,
@@ -265,6 +266,26 @@ class RunTests(unittest.TestCase):
         self.assertEqual(row["found"], {"start": True, "middle": True, "end": True})
         self.assertTrue(row["correct"])
         self.assertEqual(row["tensorfold"], BLOCK_KEPT)
+
+    def test_effort_none_turns_thinking_off_in_either_request(self):
+        for n, content in ((1, "AMBER-FALCON-4817"), (3, ["AMBER-FALCON-4817"])):
+            with self.subTest(passphrases=n):
+                sent = []
+                _, row = run(
+                    ["--passphrases", str(n), "--lines", "10", "--effort", "none"],
+                    content,
+                    sent,
+                )
+                self.assertEqual(sent[-1][1]["reasoning_effort"], "none")
+                self.assertEqual(row["effort"], "none")
+
+    def test_effort_takes_the_servers_words_only(self):
+        with (
+            self.assertRaises(SystemExit) as caught,
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            long_input.main(["--passphrases", "1", "--lines", "10", "--effort", "off"])
+        self.assertEqual(caught.exception.code, 2)
 
     def test_a_missed_passphrase_exits_1(self):
         status, row = run(["--passphrases", "1", "--lines", "10"], "I do not know.")

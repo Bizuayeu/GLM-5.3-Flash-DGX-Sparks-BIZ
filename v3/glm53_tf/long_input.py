@@ -1,8 +1,8 @@
 """Long inputs, as docs/benchmarks.md ("Long inputs") describes.
 
 Run on rank 0 against the loopback API. The prompt is a ledger of numbered lines after the system message
-`You are a careful archivist. Read the ledger.`, at temperature 0 and effort low, with one passphrase in
-the middle (--passphrases 1: not streamed, up to 512 tokens) or three at one twentieth from the start, the
+`You are a careful archivist. Read the ledger.`, at temperature 0 and effort low (--effort: the server's words;
+`none` turns thinking off), with one passphrase in the middle (--passphrases 1: not streamed, up to 512 tokens) or three at one twentieth from the start, the
 middle and one twentieth from the end (--passphrases 3: streamed, up to 256 tokens). --lines gives the
 ledger's line count; --tokens fits it to that many prompt tokens or fewer with the engine's /tokenize.
 The engine keeps prompts as states on the KV pool's pages (TF_KV_SHARE) and has no endpoint that drops
@@ -40,6 +40,8 @@ THREE = {
     "end": "SAFFRON-LYNX-7731",
 }
 KEPT = ("prefill_seconds", "time_to_first_token", "token_sha256")
+# The reasoning efforts the server takes (upstream 1.4.2's fields.zig); none turns thinking off.
+EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
 
 
 def post(path, body, timeout):
@@ -107,13 +109,13 @@ def kept(block):
     return {k: v for k, v in (block or {}).items() if k in KEPT}
 
 
-def whole(messages):
+def whole(messages, effort):
     body = {
         "model": MODEL,
         "stream": False,
         "temperature": 0,
         "max_tokens": 512,
-        "reasoning_effort": "low",
+        "reasoning_effort": effort,
         "messages": messages,
     }
     start = time.monotonic()
@@ -131,14 +133,14 @@ def whole(messages):
     }
 
 
-def streamed(messages):
+def streamed(messages, effort):
     body = {
         "model": MODEL,
         "stream": True,
         "stream_options": {"include_usage": True},
         "temperature": 0,
         "max_tokens": 256,
-        "reasoning_effort": "low",
+        "reasoning_effort": effort,
         "messages": messages,
     }
     start = time.monotonic()
@@ -184,6 +186,9 @@ def main(argv=None):
     size.add_argument(
         "--tokens", type=int, help="fit the line count to this many tokens"
     )
+    parser.add_argument(
+        "--effort", choices=EFFORTS, default="low", help="none turns thinking off"
+    )
     parser.add_argument("--out", help="a JSONL file that receives the row")
     args = parser.parse_args(argv)
     build, passphrases, request = (
@@ -195,11 +200,12 @@ def main(argv=None):
     if args.tokens is not None:
         lines, tokens = fit(args.tokens, build, tokenize)
     start_epoch = time.time()
-    reply = request(build(lines))
+    reply = request(build(lines), args.effort)
     usage = reply["usage"]
     hits = found(reply["content"], passphrases)
     row = {
         "passphrases": args.passphrases,
+        "effort": args.effort,
         "lines": lines,
         "tokens": tokens,
         "prompt_tokens": usage.get("prompt_tokens"),
