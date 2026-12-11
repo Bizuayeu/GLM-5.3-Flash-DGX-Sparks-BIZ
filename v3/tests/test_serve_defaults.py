@@ -538,6 +538,20 @@ class ServeTests(unittest.TestCase):
         for key in WIRE:
             self.assertNotIn(key, env)
 
+    def test_the_wire_takes_its_port_and_plan_timeout_from_serve_sh(self):
+        _, env, _ = self.serve(3)
+        self.assertEqual(env["TF_TP_PORT"], "29640")
+        self.assertEqual(env["TF_TP_PLAN_TIMEOUT"], "900")
+
+    def test_the_reasoning_effort_is_high_unless_the_rank_file_says_otherwise(self):
+        args, _, _ = self.serve(3)
+        self.assertEqual(self.flag(args, "--reasoning-effort"), "high")
+        args, _, _ = self.serve(3, "REASONING_EFFORT=low\n")
+        self.assertEqual(self.flag(args, "--reasoning-effort"), "low")
+        # Empty: no flag, so the chat template's own effort.
+        args, _, _ = self.serve(3, "REASONING_EFFORT=\n")
+        self.assertNotIn("--reasoning-effort", args)
+
     def test_the_wires_settings_can_be_named_in_the_rank_file(self):
         _, env, _ = self.serve(3, "TF_TP_PORT=29700\nTF_TP_ROCE_FALLBACK=nccl\n")
         self.assertEqual(env["TF_TP_PORT"], "29700")
