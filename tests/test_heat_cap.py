@@ -172,7 +172,7 @@ class RuleTests(HeatCapCase):
         stale = self.cap.decide(None, series(0, [60.0]), 60.0, None, self.lines)
         self.assertEqual(stale.mhz, 2000)
 
-    def test_never_locks_above_the_top(self):
+    def test_locks_only_above_the_floor_and_at_most_the_top(self):
         with self.assertRaises(ValueError):
             self.cap.lock("nvidia-smi", 2201, 2200)
         with self.assertRaises(ValueError):
@@ -472,12 +472,18 @@ class ArgumentTests(HeatCapCase):
         for argv, text in [
             (("--low", "90"), "--low 90.0 must be below --high 90.0"),
             (("--hot-mhz", "2300"), "--hot-mhz 2300 must be below --top-mhz 2200"),
-            (("--log-dir", " "), "--log-dir must not be empty"),
         ]:
             with self.subTest(argv=argv):
                 code, err = self.refused(*argv)
                 self.assertEqual(code, 2)
                 self.assertIn(text, err)
+
+    def test_an_empty_path_exits_2(self):
+        for name in ("--nvidia-smi", "--log-dir", "--state-file"):
+            with self.subTest(name=name):
+                code, err = self.refused(name, " ")
+                self.assertEqual(code, 2)
+                self.assertIn(f"{name} must not be empty", err)
 
     def test_every_line_can_be_changed(self):
         args = self.cap.parse(
