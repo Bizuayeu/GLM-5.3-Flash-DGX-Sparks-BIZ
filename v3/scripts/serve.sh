@@ -1,15 +1,12 @@
 #!/bin/bash
 # Inside the container, on every rank: serve.sh TP RANK RANK_ENV [more `tensorfold-native serve` arguments]
 # The 3.x serving defaults: the MTP head's drafts (the engine's default), replies of up to 32,768 tokens when a request
-# names no limit, high reasoning effort, and what differs by TP from the release's tp2.env, tp3.env and tp4.env, which
-# sit beside this script: the checkpoint, the window, the streams, the kept prompts, a prompt's share beside a decode,
-# the solo passes, the drafts' confidence, the wire, the memory reserve, the index's NaN scores and the verified
-# copies. The rank file follows them, so its value wins, every rank the same. An empty value turns a number or word
-# setting off, or leaves the engine's own (the reserve); the on/off settings (VISION, TF_GLM_ROCE_MULTI,
-# TF_GLM_PROMPT_PAIR, TF_GLM_L2PF, TF_GLM_INDEX_NAN, TF_GLM_COPIES, TF_GLM_COPY_SHARE) take 1 or 0, and another value,
-# an empty one included, stops the start. An empty PARALLEL leaves the streams to the engine, which sizes them and the
-# prompt cache from the memory free at start, so they can differ between starts; an empty CONTEXT or CHECKPOINT keeps
-# the release's.
+# names no limit, high reasoning effort, and what differs by TP: the settings the release's tp2.env, tp3.env and
+# tp4.env, which sit beside this script, name. The rank file follows them, so its value wins, every rank the same. An
+# empty value turns a number or word setting off, or leaves the engine's own (the reserve); the on/off settings (the
+# list onoff below) take 1 or 0, and another value, an empty one included, stops the start. An empty PARALLEL leaves
+# the streams to the engine, which sizes them and the prompt cache from the memory free at start, so they can differ
+# between starts; an empty CONTEXT or CHECKPOINT keeps the release's.
 # RANK_ENV is this host's file (examples/tp*-rank*.env): its NCCL settings and MASTER, rank 0's address on the link
 # between the hosts (at TP=3 and TP=4, where the hosts form a ring, a /32 address the ring's routes reach). The engine
 # takes its place from --tp, --rank, --master and --master-port (from upstream 1.4.0 it refuses TF_GLM_WORLD and
@@ -52,7 +49,8 @@ set +a
 : "${release_checkpoint:?tp$tp.env names no CHECKPOINT, the folder this TP serves}"
 # The on/off settings take 1 or 0, as the engine's own switches do: an empty value or a word would otherwise be read as
 # one of them unseen (up to 3.11.x VISION= turned images off and VISION=0 turned them on)
-for v in VISION TF_GLM_ROCE_MULTI TF_GLM_PROMPT_PAIR TF_GLM_L2PF TF_GLM_INDEX_NAN TF_GLM_COPIES TF_GLM_COPY_SHARE; do
+onoff=(VISION TF_GLM_ROCE_MULTI TF_GLM_PROMPT_PAIR TF_GLM_L2PF TF_GLM_INDEX_NAN TF_GLM_COPIES TF_GLM_COPY_SHARE)
+for v in "${onoff[@]}"; do
   [ -n "${!v+x}" ] || continue
   case ${!v} in
     0 | 1) ;;
@@ -85,10 +83,9 @@ if [ "${TF_GLM_ROCE_MULTI:-0}" != 0 ]; then
   export TF_TP_KERNEL_IMAGE=${TF_TP_KERNEL_IMAGE:-$(dirname "$0")/tp_mailbox.fatbin}
   export TF_TP_ROCE_FALLBACK=${TF_TP_ROCE_FALLBACK:-error}
 fi
-# The checkpoint by TP from tp$tp.env, each at its lock's revision as the Hugging Face cache holds it, mounted
-# read-only at /hub (create_container.sh): from 3.16.0 Jammed XSFP4 NZ5 at TP=2 (config/nz5.lock.json), and XSFP4 at
-# TP=3 and TP=4 (config/xsfp4.lock.json). CHECKPOINT in the rank file names another folder, such as another one's
-# at its lock's revision; an empty one keeps this TP's. A folder the host lacks stops the start here, by name.
+# The checkpoint by TP from tp$tp.env, at its lock's revision as the Hugging Face cache holds it, mounted read-only at
+# /hub (create_container.sh). CHECKPOINT in the rank file names another folder, such as another checkpoint's at its
+# lock's revision; an empty one keeps this TP's. A folder the host lacks stops the start here, by name.
 CHECKPOINT=${CHECKPOINT:-$release_checkpoint}
 if [ ! -d "$CHECKPOINT" ]; then
   if [ "$CHECKPOINT" = "$release_checkpoint" ]; then
