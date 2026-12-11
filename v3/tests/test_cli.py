@@ -25,6 +25,7 @@ HELP = [
     ("bench", "--kinds"),
     ("long-input", "--passphrases"),
     ("mojibake", "--repeats"),
+    ("agent-turns", "--out"),
 ]
 
 

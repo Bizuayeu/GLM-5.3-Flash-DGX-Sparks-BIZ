@@ -16,6 +16,7 @@ COMMANDS = {
     "bench": "bench",
     "long-input": "long_input",
     "mojibake": "mojibake",
+    "agent-turns": "agent_turns",
 }
 
 
@@ -33,7 +34,7 @@ def main(argv=None):
         parser.error("unknown command: " + argv[0])
     target = COMMANDS[argv[0]]
     module = importlib.import_module("glm53_tf." + target)
-    # score-nll, long-input and mojibake return their exit status; the others return None (0) or exit.
+    # score-nll, long-input, mojibake and agent-turns return their exit status; the others return None (0) or exit.
     raise SystemExit(module.main(argv[1:]))
 
 
