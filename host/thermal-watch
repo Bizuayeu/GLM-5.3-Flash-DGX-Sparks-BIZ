@@ -9,7 +9,10 @@ the GPU temperature, power and clock of the latest gb10-telemetry row to LOG (re
 at or above --threshold stop the engine. The engine runs as root inside its container,
 so it is found and stopped through `docker exec`: a pkill from the host user fails on
 it. Ends when the stop file (LOG with .stop in place of its suffix) exists or the
-engine is gone. The defaults are 2.x's engine (container glm53-tf, `tensorfold serve`),
+engine is gone. A check that fails is not an engine gone: `docker exec` can fail or
+stall when memory is short, which is when the watch is needed, so such a round writes
+`check-failed` and the watch goes on until `docker inspect` says the container is
+stopped or gone. Every check is bounded by the round's 2 s. The defaults are 2.x's engine (container glm53-tf, `tensorfold serve`),
 with which it was verified; on a 3.x host they find no engine and the watch ends at
 once, so 3.x gives --container glm53-tf3 --process 'tensorfold-native serve'.
 """
@@ -32,6 +35,7 @@ LOG_DIR = (
 # without a power-off.
 THRESHOLD_C = 94.0
 READINGS = 2
+CHECK_SECONDS = 2  # the round: a docker check that stalls longer counts as failed
 
 
 def last_row():
@@ -67,20 +71,43 @@ def stop_file(log):
     return os.path.splitext(log)[0] + ".stop"
 
 
+def check(*args):
+    """A docker call bounded by the round, or None when it cannot run or stalls."""
+    try:
+        return subprocess.run(
+            ["docker", *args],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=CHECK_SECONDS,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
 def engines(container, pattern):
     """How many processes in the container match pattern (a regex, as for pkill -f).
 
-    0 when the container is gone.
+    None when `docker exec` fails or stalls, which says nothing of the engine.
     """
-    ps = subprocess.run(
-        ["docker", "exec", container, "ps", "-eo", "args"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if ps.returncode != 0:
-        return 0
+    ps = check("exec", container, "ps", "-eo", "args")
+    if ps is None or ps.returncode != 0:
+        return None
     return sum(bool(re.search(pattern, line)) for line in ps.stdout.splitlines())
+
+
+def container_gone(container):
+    """True when docker says the container is stopped or gone; False while it runs or
+    docker cannot say. Docker names a gone container "No such object" or "No such
+    container", in lower case too; "no such file or directory" is a docker that cannot
+    reach its daemon."""
+    state = check("inspect", "-f", "{{.State.Running}}", container)
+    if state is None:
+        return False
+    said = (state.stdout + state.stderr).strip()
+    return (
+        said == "false" or re.search(r"[Nn]o such (object|container)", said) is not None
+    )
 
 
 def note(log, text):
@@ -99,9 +126,14 @@ def main(argv=None):
     parser.add_argument("--readings", type=int, default=READINGS)
     args = parser.parse_args(argv)
     hot = 0
-    while not os.path.exists(stop_file(args.log)) and engines(
-        args.container, args.process
-    ):
+    while not os.path.exists(stop_file(args.log)):
+        count = engines(args.container, args.process)
+        if count == 0:
+            break
+        if count is None:
+            note(args.log, "check-failed")
+            if container_gone(args.container):
+                break
         row = last_row()
         acpi = hottest(row)
         if row is None:

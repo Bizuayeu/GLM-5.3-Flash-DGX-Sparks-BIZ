@@ -217,6 +217,82 @@ class ThermalWatchTests(unittest.TestCase):
             calls[-1], ["docker", "exec", "glm53-tf", "pkill", "-f", "p.*q"]
         )
 
+    def run_scripted(self, answers, *argv):
+        """main with docker answering in order: (code, stdout, stderr), or an exception to raise."""
+        log = os.path.join(self.dir.name, "therm-run.log")
+        calls = []
+
+        def docker(cmd, **kwargs):
+            calls.append((cmd, kwargs.get("timeout")))
+            answer = answers.pop(0)
+            if isinstance(answer, BaseException):
+                raise answer
+            return subprocess.CompletedProcess(cmd, *answer)
+
+        with (
+            patch.object(self.watch.subprocess, "run", docker),
+            patch.object(self.watch.time, "sleep"),
+        ):
+            self.watch.main([log, *argv])
+        return calls, Path(log).read_text(encoding="utf-8").splitlines()
+
+    def test_a_failed_check_is_not_an_engine_gone(self):
+        # docker exec can fail when memory is short, which is when the watch is needed.
+        write_rows(self.dir.name, row([95.0]))
+        calls, lines = self.run_scripted(
+            [
+                (1, "", "Error response from daemon: cannot exec"),
+                (0, "true\n", ""),
+                (0, "tensorfold serve\n", ""),
+                (0, "", ""),
+            ]
+        )
+        self.assertTrue(lines[0].endswith(" check-failed"))
+        self.assertTrue(lines[3].endswith("ABORT acpi 95.0"))
+        self.assertEqual(calls[1][0][:3], ["docker", "inspect", "-f"])
+        self.assertEqual(calls[-1][0][1:4], ["exec", "glm53-tf", "pkill"])
+
+    def test_a_stalled_check_is_not_an_engine_gone(self):
+        write_rows(self.dir.name, row([95.0]))
+        stalled = subprocess.TimeoutExpired(["docker"], 2)
+        calls, lines = self.run_scripted(
+            [stalled, (0, "true\n", ""), (0, "tensorfold serve\n", ""), (0, "", "")]
+        )
+        self.assertTrue(lines[0].endswith(" check-failed"))
+        self.assertTrue(lines[3].endswith("ABORT acpi 95.0"))
+
+    def test_the_watch_ends_when_the_container_is_stopped_or_gone(self):
+        write_rows(self.dir.name, row([95.0]))
+        for inspect in (
+            (0, "false\n", ""),
+            (1, "", "Error: No such object: glm53-tf"),
+            (1, "", "error: no such container: glm53-tf"),
+        ):
+            with self.subTest(inspect=inspect):
+                calls, lines = self.run_scripted([(1, "", "not running"), inspect])
+                self.assertEqual(len(calls), 2)
+                self.assertTrue(lines[-1].endswith(" end"))
+
+    def test_a_docker_that_cannot_reach_its_daemon_says_nothing_of_the_container(self):
+        write_rows(self.dir.name, row([95.0]))
+        daemon = (
+            1,
+            "",
+            "Cannot connect: dial unix /var/run/docker.sock: no such file or directory",
+        )
+        calls, lines = self.run_scripted(
+            [(1, "", ""), daemon, (0, "tensorfold serve\n", ""), (0, "", "")]
+        )
+        self.assertTrue(lines[3].endswith("ABORT acpi 95.0"))
+
+    def test_every_check_is_bounded_by_the_round(self):
+        write_rows(self.dir.name, row([95.0]))
+        calls, _ = self.run_scripted(
+            [(1, "", ""), (0, "true\n", ""), (0, "tensorfold serve\n", ""), (0, "", "")]
+        )
+        checks = [timeout for cmd, timeout in calls if "pkill" not in cmd]
+        self.assertEqual(checks, [2, 2, 2])
+
     def test_main_ends_on_the_stop_file_without_stopping_the_engine(self):
         write_rows(self.dir.name, row([95.0]))
         Path(self.dir.name, "therm-run.stop").write_text("")
