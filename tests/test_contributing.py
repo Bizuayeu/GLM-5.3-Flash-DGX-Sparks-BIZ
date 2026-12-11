@@ -20,6 +20,16 @@ def ci_runs():
     return re.findall(r"^\s*- run: (.+)$", workflow, re.M)
 
 
+def is_python(path):
+    """A Python file: a .py name, or a python shebang on an extensionless tool."""
+    if not path.is_file():
+        return False
+    if path.suffix == ".py":
+        return True
+    first = path.read_bytes().split(b"\n", 1)[0]
+    return first.startswith(b"#!") and b"python" in first
+
+
 class ContributingTests(unittest.TestCase):
     def test_every_check_ci_runs_is_in_contributing(self):
         runs = [run for run in ci_runs() if not run.startswith("python -m pip")]
@@ -43,6 +53,19 @@ class ContributingTests(unittest.TestCase):
             for name in ("CONTRIBUTING.md", "CONTRIBUTING.ja.md"):
                 with self.subTest(lock=lock, page=name):
                     self.assertIn(lock, (REPO / name).read_text(encoding="utf-8"))
+
+    def test_every_python_host_tool_is_in_both_root_ruff_runs(self):
+        # The host tools have no extension, so ruff is given them by name; a tool
+        # left out of the list is never checked.
+        tools = sorted(
+            f"host/{path.name}" for path in (REPO / "host").iterdir() if is_python(path)
+        )
+        runs = [run for run in ci_runs() if run.startswith("ruff ") and " host/" in run]
+        self.assertEqual(len(runs), 2)
+        for run in runs:
+            with self.subTest(run=run):
+                named = sorted(word for word in run.split() if word.startswith("host/"))
+                self.assertEqual(named, tools)
 
 
 if __name__ == "__main__":
