@@ -44,7 +44,8 @@ def shard(whole, rank, n):
     return whole[rank * n : (rank + 1) * n]
 
 
-def main(argv=None):
+def arguments(argv):
+    """The command line, refused (exit 2) outside the probe's world, ranks and ports."""
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--rank", type=int, required=True)
     p.add_argument("--world-size", type=int, default=2)
@@ -61,13 +62,13 @@ def main(argv=None):
         p.error("port must be 1024..65535")
     if args.output.exists():
         p.error("use a fresh output path; existing evidence is preserved")
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    import torch
-    import torch.distributed as dist
+    return args
 
-    torch.cuda.set_device(0)
-    report = {
-        "rank": args.rank,
+
+def started(torch, rank, world):
+    """The report before any collective: the versions, the device and the NCCL environment."""
+    return {
+        "rank": rank,
         "world_size": world,
         "torch": torch.__version__,
         "cuda": torch.version.cuda,
@@ -84,6 +85,101 @@ def main(argv=None):
         "full_model_inference_validated": False,
     }
 
+
+def all_reduces(torch, dist, rank, world, report, save):
+    """Each dtype and size: one checked all-reduce, three warm-ups and ten timed; each
+    item is saved and printed as it is done."""
+    for dtype in [torch.float32, torch.bfloat16]:
+        for size in [1024, 1024**2, 16 * 1024**2, 256 * 1024**2]:
+            n = size // torch.empty((), dtype=dtype).element_size()
+            pattern = (torch.arange(n, device="cuda", dtype=torch.int64) % 7).to(dtype)
+            value = contribution(pattern, rank)
+            dist.all_reduce(value)
+            good = bool(torch.equal(value, reduced(pattern, world)))
+            for _ in range(3):
+                dist.all_reduce(value)
+            value.copy_(contribution(pattern, rank))
+            dist.barrier()
+            torch.cuda.synchronize()
+            start = time.perf_counter()
+            for _ in range(10):
+                dist.all_reduce(value)
+            torch.cuda.synchronize()
+            seconds = (time.perf_counter() - start) / 10
+            # Computed in the dtype, one rounding per step like the reduction
+            # (MAX_WORLD_SIZE); exact for two ranks and in FP32.
+            timed = repeated(reduced(pattern, world), world, 9)
+            good = good and bool(torch.equal(value, timed))
+            item = {
+                "operation": "all_reduce",
+                "dtype": str(dtype),
+                "bytes_per_rank": size,
+                "iterations": 10,
+                "seconds_per_operation": seconds,
+                "payload_GB_per_s": size / seconds / 1e9,
+                "passed": good,
+            }
+            report["tests"].append(item)
+            save()
+            print(json.dumps(item), flush=True)
+            del value, pattern
+
+
+def all_gather(torch, dist, world, pattern, source, n):
+    output = torch.empty(world * n, device="cuda")
+    dist.all_gather_into_tensor(output, source)
+    good = all(
+        torch.equal(shard(output, r, n), contribution(pattern, r).float())
+        for r in range(world)
+    )
+    return {"operation": "all_gather", "bytes_per_rank": n * 4, "passed": good}
+
+
+def reduce_scatter(torch, dist, rank, world, n):
+    whole = torch.arange(world * n, device="cuda", dtype=torch.int64) % 7
+    input_ = contribution(whole, rank).float()
+    scattered = torch.empty(n, device="cuda")
+    dist.reduce_scatter_tensor(scattered, input_)
+    good = bool(torch.equal(scattered, reduced(shard(whole, rank, n), world).float()))
+    return {
+        "operation": "reduce_scatter",
+        "input_bytes_per_rank": world * n * 4,
+        "passed": good,
+    }
+
+
+def broadcast(torch, dist, rank, pattern, source, n):
+    """Rank 0's contribution to every rank, into the all-gather's source tensor."""
+    source.copy_(contribution(pattern, rank).float())
+    dist.broadcast(source, src=0)
+    return {
+        "operation": "broadcast",
+        "bytes": n * 4,
+        "passed": bool(torch.equal(source, (pattern + 1).float())),
+    }
+
+
+def nccl_libraries():
+    """The NCCL libraries this process mapped."""
+    return sorted(
+        set(
+            line.split()[-1]
+            for line in pathlib.Path("/proc/self/maps").read_text().splitlines()
+            if "libnccl" in line
+        )
+    )
+
+
+def main(argv=None):
+    args = arguments(argv)
+    world = args.world_size
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    import torch
+    import torch.distributed as dist
+
+    torch.cuda.set_device(0)
+    report = started(torch, args.rank, world)
+
     def save():
         args.output.write_text(json.dumps(report, indent=2))
 
@@ -97,85 +193,17 @@ def main(argv=None):
         device_id=torch.device("cuda", 0),
     )
     try:
-        for dtype in [torch.float32, torch.bfloat16]:
-            for size in [1024, 1024**2, 16 * 1024**2, 256 * 1024**2]:
-                n = size // torch.empty((), dtype=dtype).element_size()
-                pattern = (torch.arange(n, device="cuda", dtype=torch.int64) % 7).to(
-                    dtype
-                )
-                value = contribution(pattern, args.rank)
-                dist.all_reduce(value)
-                good = bool(torch.equal(value, reduced(pattern, world)))
-                for _ in range(3):
-                    dist.all_reduce(value)
-                value.copy_(contribution(pattern, args.rank))
-                dist.barrier()
-                torch.cuda.synchronize()
-                start = time.perf_counter()
-                for _ in range(10):
-                    dist.all_reduce(value)
-                torch.cuda.synchronize()
-                seconds = (time.perf_counter() - start) / 10
-                # Computed in the dtype, one rounding per step like the reduction
-                # (MAX_WORLD_SIZE); exact for two ranks and in FP32.
-                timed = repeated(reduced(pattern, world), world, 9)
-                good = good and bool(torch.equal(value, timed))
-                item = {
-                    "operation": "all_reduce",
-                    "dtype": str(dtype),
-                    "bytes_per_rank": size,
-                    "iterations": 10,
-                    "seconds_per_operation": seconds,
-                    "payload_GB_per_s": size / seconds / 1e9,
-                    "passed": good,
-                }
-                report["tests"].append(item)
-                save()
-                print(json.dumps(item), flush=True)
-                del value, pattern
+        all_reduces(torch, dist, args.rank, world, report, save)
+        # The all-gather, the reduce-scatter and the broadcast on 1M elements; the
+        # broadcast reuses the all-gather's pattern and source.
         n = 1024 * 1024
         pattern = torch.arange(n, device="cuda", dtype=torch.int64) % 7
         source = contribution(pattern, args.rank).float()
-        output = torch.empty(world * n, device="cuda")
-        dist.all_gather_into_tensor(output, source)
-        good = all(
-            torch.equal(shard(output, r, n), contribution(pattern, r).float())
-            for r in range(world)
-        )
-        report["tests"].append(
-            {"operation": "all_gather", "bytes_per_rank": n * 4, "passed": good}
-        )
-        whole = torch.arange(world * n, device="cuda", dtype=torch.int64) % 7
-        input_ = contribution(whole, args.rank).float()
-        scattered = torch.empty(n, device="cuda")
-        dist.reduce_scatter_tensor(scattered, input_)
-        good = bool(
-            torch.equal(scattered, reduced(shard(whole, args.rank, n), world).float())
-        )
-        report["tests"].append(
-            {
-                "operation": "reduce_scatter",
-                "input_bytes_per_rank": world * n * 4,
-                "passed": good,
-            }
-        )
-        source.copy_(contribution(pattern, args.rank).float())
-        dist.broadcast(source, src=0)
-        report["tests"].append(
-            {
-                "operation": "broadcast",
-                "bytes": n * 4,
-                "passed": bool(torch.equal(source, (pattern + 1).float())),
-            }
-        )
+        report["tests"].append(all_gather(torch, dist, world, pattern, source, n))
+        report["tests"].append(reduce_scatter(torch, dist, args.rank, world, n))
+        report["tests"].append(broadcast(torch, dist, args.rank, pattern, source, n))
         report["passed"] = all(t["passed"] for t in report["tests"])
-        report["loaded_nccl_libraries"] = sorted(
-            set(
-                line.split()[-1]
-                for line in pathlib.Path("/proc/self/maps").read_text().splitlines()
-                if "libnccl" in line
-            )
-        )
+        report["loaded_nccl_libraries"] = nccl_libraries()
         report["finished_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
         save()
         dist.barrier()
