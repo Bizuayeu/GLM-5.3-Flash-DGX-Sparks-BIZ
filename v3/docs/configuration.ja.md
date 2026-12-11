@@ -158,6 +158,7 @@ rankはほかに、worldと各rank、`--kv-cache`、draftと `--drafter`、`--vi
 | `TF_SSE_KEEPALIVE_S` | `15` | streamのkeepaliveの間隔（秒） |
 | `TENSORFOLD_PREFILL_SHARE` | `1`（`serve.sh` は `0.7` を渡す） | 他のstreamがdecodeしている間の、長いpromptのstepの時間の取り分。`0.01` から `1`（他の値は既定）：tかかったstepは、decodeするstreamがt ×（1 − 取り分）/ 取り分のroundを回すまで次を待つ。残りが512行以下のpromptは待たず、変わるのは丸ごとのstepの順だけ。`1` はstepとroundを1つずつ交互に |
 | `TF_GLM_CLEAR_THINKING` | `0` | `1` でGLM-5.3のchat templateに `clear_thinking` をtrueで渡し、最新のuser messageより前のturnの推論を落とす。`0`・空・未設定はfalseで、それを残す。他の値は読み込みを断る。要求の `chat_template_kwargs.clear_thinking` が、その要求ではこれに優先する（3.8.0のエンジン、上流1.1.5から） |
+| `TF_GLM_PROMPT_TAIL` | unset：off | `1` は履歴を名指さないprompt（`/v1/completions` の要求のもの）を、最後のchunkの始まりに保持する。chatの状態と分け合うprompt cacheの予算から取る（上流#2226）。`0`・`1` 以外の値は全rankが断る。リリースのファイルは付けない。TP=4のdecodeのgridがrankのファイルで付けた（[リリースでの測定値](../README.ja.md#リリースでの測定値)） |
 | `TENSORFOLD_REQUEST_LOG` | なし | 全てのchatとcompletionの要求の本文を、1行のJSONとして受けるファイル。画像のURLは伏せ、textは残る |
 | `TENSORFOLD_SEED_SALT` | `0` | `--prompt-seed` がpromptから作るseedに混ぜる整数 |
 | `TENSORFOLD_NO_LIVE`・`COLUMNS` | 無効・端末のもの | `1` で実況の表示を止める。その幅 |
