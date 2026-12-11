@@ -49,7 +49,7 @@
 | 決定 | 日付 | 測った効き目 | 見直すとき |
 |---|---|---|---|
 | latentとindexのkeyをBF16、エンジンの既定で、基準として | 2026-10-18（3.0.0） | 上流はネイティブエンジンの劣化するcacheを断りました（issue #309と#401、2026-10-06：bf16のcacheとfp32の和）。BF16なら上流のkernelとそのtokenを保ちます。tokenあたり2.x系のFP8のcacheの約2倍を取るので、TP=2の窓はXSFP4まで2.x系より短いものでした（[TP=2を1,048,576にする理由](../README.ja.md#配信の既定)） | — |
-| エンジンの選べるFP8のlatent cache（`--kv-cache fp8`）をTP=2の1M tokenの窓で一度試し、既定にはしない | 2026-10-23 | 1本のstreamがprompt cacheとともに1,048,576 tokenの窓に収まり、1,035,295 tokenのpromptは合言葉を見つけました。prefillは約5%長く、NLLはtextごとの区間の中で動き、decode検査のtokenはBF16のものと違います（[制限](../README.ja.md#制限)）。TP=3では試していません | 上流が、保留としているこのcacheの質とデバイスの確かめを終える |
+| エンジンの選べるFP8のlatent cache（`--kv-cache fp8`）をTP=2の1M tokenの窓で試し、既定にはしない | 2026-10-23、2026-12-10（3.17.0） | 1本のstreamがprompt cacheとともに1,048,576 tokenの窓に収まり、1,035,295 tokenのpromptは合言葉を見つけました。prefillは約5%長く、NLLはtextごとの区間の中で動き、decode検査のtokenはBF16のものと違います（[制限](../README.ja.md#制限)）。3.17.0の受け入れはKVのpage（`TF_KV_PAGES=on`、上流1.4.2）でもう一度試し、poolのpageに窓が2本入りました（[リリースでの測定値](../README.ja.md#リリースでの測定値)）。TP=3では試していません | 上流が、保留としているこのcacheの質とデバイスの確かめを終える |
 
 ## 熱
 
