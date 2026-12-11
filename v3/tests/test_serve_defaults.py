@@ -113,18 +113,24 @@ class ReleaseDefaultsTests(unittest.TestCase):
         cluster = (LINE / "scripts/cluster.sh").read_text(encoding="utf-8")
         self.assertIn(f"bash {dest} $TP $1 /work/rank.env", cluster)
 
-    def test_cluster_sh_checks_the_key_serve_sh_reads_at_work(self):
+    def test_cluster_sh_refuses_a_missing_or_open_key_at_work_before_a_rank_starts(
+        self,
+    ):
         # WORK is the host's directory at /work (create_container.sh), so WORK/rank.key is serve.sh's default key.
+        # ClusterTests run the refusals (POSIX); here they are read as text, before the first launch.
         create = (LINE / "scripts/create_container.sh").read_text(encoding="utf-8")
         self.assertIn('-v "$work:/work"', create)
         serve = (LINE / "scripts/serve.sh").read_text(encoding="utf-8")
         self.assertIn("${TF_RANK_SECRET_FILE:-/work/rank.key}", serve)
         cluster = (LINE / "scripts/cluster.sh").read_text(encoding="utf-8")
-        self.assertIn("f=$WORK/rank.key;", cluster)
-        self.assertIn("-perm /077", cluster)
-        self.assertLess(
-            cluster.index("f=$WORK/rank.key;"), cluster.index('launch "$r"')
-        )
+        launch = cluster.index('launch "$r"')
+        for message in (
+            "$WORK/rank.key $why; the ranks' key, SETUP.md step 4",
+            "'is missing'",
+            "'is open to other users (chmod 600 it)'",
+        ):
+            with self.subTest(message=message):
+                self.assertLess(cluster.index(message), launch)
 
     def test_serve_sh_logs_the_engine_ref_where_the_image_records_it(self):
         image = (LINE / "docker/Dockerfile").read_text(encoding="utf-8")
@@ -227,15 +233,19 @@ class ServeScriptTextTests(unittest.TestCase):
         self.assertNotIn("TF_GLM_RANK=", serve)
         self.assertNotIn("TF_GLM_WORLD=", serve)
 
-    def test_serve_sh_checks_the_ranks_key_as_the_engine_reads_it(self):
+    def test_serve_sh_refuses_a_missing_or_open_key_before_the_engine(self):
+        # ServeTests run the refusals (POSIX); here they are read as text, before the engine starts.
         serve = (LINE / "scripts/serve.sh").read_text(encoding="utf-8")
         self.assertIn(
             "export TF_RANK_SECRET_FILE=${TF_RANK_SECRET_FILE:-/work/rank.key}\n", serve
         )
-        self.assertIn('[ ! -f "$key" ]', serve)
-        self.assertIn('stat -L -c %a "$key"', serve)
-        self.assertIn("(( 8#$key_mode & 8#077 ))", serve)
-        self.assertLess(serve.index("8#077"), serve.index("exec tensorfold-native"))
+        engine = serve.index("exec tensorfold-native")
+        for message in (
+            "TF_RANK_SECRET_FILE: no file $key;",
+            "and the engine takes no group or other permission; chmod 600 it",
+        ):
+            with self.subTest(message=message):
+                self.assertLess(serve.index(message), engine)
 
     def test_serve_sh_reads_the_reasoning_effort_once(self):
         # Unset: high. Empty: no --reasoning-effort, the chat template's own.
