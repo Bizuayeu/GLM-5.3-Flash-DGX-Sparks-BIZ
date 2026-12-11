@@ -136,7 +136,7 @@ tool-eval-bench run --model glm-tf --base-url http://127.0.0.1:8896 --format ope
 
 ## 同時の要求
 
-既定はTP=2で4本、TP=3で8本のstreamを配信するので、受け入れはその既定の起動で上流の `tools/bench_concurrent.py`（エンジンのソースにあり、標準ライブラリだけで動く）を回します：streamごとに上流の `tools/bench_prompts.json` の別のprompt（`--prompts`。上流1.3.xからは、同じpromptを同時に送った要求は最初のfillを分け合う）、sampledとgreedy、1本と4本、TP=3では8本も、それぞれ256 tokenで、各返答を同じ要求の単独の返答と比べ（`--alone`）、単独の返答を `"draft": false` と比べます（`--serial`）：
+既定はTP=2で4本、TP=3で8本のstreamを配信するので、受け入れはその既定の起動で上流の `tools/bench_concurrent.py` と `tools/bench_prompts.json`（固定したcommitのエンジンのソースにあり、標準ライブラリだけで動く。この2つのfileの写しから回すので、`--output` はこのcheckoutの `records/` を名指す）を回します：streamごとに上流の `tools/bench_prompts.json` の別のprompt（`--prompts`。上流1.3.xからは、同じpromptを同時に送った要求は最初のfillを分け合う）、sampledとgreedy、1本と4本、TP=3では8本も、それぞれ256 tokenで、各返答を同じ要求の単独の返答と比べ（`--alone`）、単独の返答を `"draft": false` と比べます（`--serial`）：
 
 ```sh
 python3 tools/bench_concurrent.py http://127.0.0.1:8095 glm-tf --tokens 256 --reps 1 --temperatures 1.0,0 \

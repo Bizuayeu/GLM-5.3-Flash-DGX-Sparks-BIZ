@@ -136,7 +136,7 @@ Reference: forty of forty at both TP sizes, in 1,240.8 s at TP=2 and 1,124.5 s a
 
 ## Requests at once
 
-The defaults serve four streams at TP=2 and eight at TP=3, so the acceptance runs upstream's `tools/bench_concurrent.py` (in the engine's source, standard library only) on a launch with them: a different prompt for every stream from upstream's `tools/bench_prompts.json` (`--prompts`; from upstream 1.3.x requests sent at once with the same prompt share its first fill), sampled and greedy, at one stream and four, and eight at TP=3, 256 tokens each, every reply checked against the same request alone (`--alone`) and the alone runs against `"draft": false` (`--serial`):
+The defaults serve four streams at TP=2 and eight at TP=3, so the acceptance runs upstream's `tools/bench_concurrent.py` and `tools/bench_prompts.json` (in the engine's source at the pinned commit, standard library only; run them from a copy of those two files, so `--output` names this checkout's `records/`) on a launch with them: a different prompt for every stream from upstream's `tools/bench_prompts.json` (`--prompts`; from upstream 1.3.x requests sent at once with the same prompt share its first fill), sampled and greedy, at one stream and four, and eight at TP=3, 256 tokens each, every reply checked against the same request alone (`--alone`) and the alone runs against `"draft": false` (`--serial`):
 
 ```sh
 python3 tools/bench_concurrent.py http://127.0.0.1:8095 glm-tf --tokens 256 --reps 1 --temperatures 1.0,0 \
