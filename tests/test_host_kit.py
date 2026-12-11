@@ -1,5 +1,6 @@
 """The host tools in host/: telemetry reading, the cooling gate and the thermal watch."""
 
+import ast
 import datetime
 import importlib.util
 import io
@@ -310,6 +311,48 @@ class TelemetryTests(unittest.TestCase):
         )
         self.assertEqual(records[0]["event_reasons"], "0x0000000000000004")
         self.assertEqual(records[0]["event_counters_us"]["sw_power_cap"], 55157801736)
+
+
+def definitions(name):
+    """A host tool's top-level functions (as ast dumps) and constants (as values)."""
+    tree = ast.parse((HOST / name).read_text(encoding="utf-8"))
+    found = {}
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef):
+            found[node.name] = ast.dump(node)
+        elif isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant):
+            for target in node.targets:
+                found[target.id] = node.value.value
+    return found
+
+
+class CopiesBetweenToolsTests(unittest.TestCase):
+    """Each tool is installed on its own (install.sh puts gb10-heat-cap alone in /usr/local/sbin), so each keeps
+    its own copy of what it shares with another; the copies stay the same."""
+
+    def test_cool_gate_and_thermal_watch_read_the_newest_row_alike(self):
+        self.assertEqual(
+            definitions("cool-gate")["last_row"],
+            definitions("thermal-watch")["last_row"],
+        )
+
+    def test_thermal_watch_and_the_heat_cap_take_the_hottest_zone_alike(self):
+        self.assertEqual(
+            definitions("thermal-watch")["hottest"],
+            definitions("gb10-heat-cap")["hottest"],
+        )
+
+    def test_the_heat_cap_reads_the_record_as_cool_gate_does(self):
+        cap = definitions("gb10-heat-cap")
+        self.assertEqual(cap["STALE_S"], definitions("cool-gate")["STALE_SECONDS"])
+        source = (HOST / "cool-gate").read_text(encoding="utf-8")
+        self.assertIn(f"f.tell() - {cap['TAIL_BYTES']}", source)
+
+    def test_the_heat_cap_moves_within_the_boot_units_cap(self):
+        unit = (HOST / "gb10-clock-cap.service").read_text(encoding="utf-8")
+        floor, top = re.search(r"-lgc (\d+),(\d+)", unit).groups()
+        cap = definitions("gb10-heat-cap")
+        self.assertEqual((cap["FLOOR_MHZ"], cap["TOP_MHZ"]), (int(floor), int(top)))
 
 
 class InstallTests(unittest.TestCase):
