@@ -30,7 +30,7 @@ class ExampleFileTests(unittest.TestCase):
                 self.assertNotIn(b"\r", path.read_bytes())
 
     def test_the_examples_name_no_other_checkpoint(self):
-        # The TP's checkpoint is config/tp*.env's (from 3.12.0); the other one is a
+        # The TP's checkpoint is config/tp*.env's (from 3.12.0); another one is a
         # line the operator adds.
         for path in sorted(EXAMPLES.glob("tp*-rank*.env")):
             with self.subTest(example=path.name):

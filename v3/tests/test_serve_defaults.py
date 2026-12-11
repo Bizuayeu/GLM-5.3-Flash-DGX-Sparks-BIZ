@@ -267,7 +267,7 @@ class ServeTests(unittest.TestCase):
         prepare=None,
     ):
         """serve.sh beside the release's files with the engine stubbed: its exit code, output (the temporary
-        folder as ROOT) and errors. Both checkpoints' folders are made under ROOT/hub, which the release's files
+        folder as ROOT) and errors. Every checkpoint's folder is made under ROOT/hub, which the release's files
         and the rank file name for /hub; release, if given, rewrites tp{tp}.env's text, and extra follows the
         rank file on serve.sh's command line. The rank file names the ranks' key at ROOT/rank.key, made with
         key_mode, or none when key_mode is None (serve.sh's own /work/rank.key, which the runner lacks); prepare,
@@ -397,7 +397,7 @@ class ServeTests(unittest.TestCase):
         self.assertEqual(self.flag(args, "--mtp-confidence"), "0.6")
         self.assertEqual(env["TF_KV_SHARE"], "8")
 
-    def test_each_tp_serves_its_checkpoint_and_one_line_serves_the_other(self):
+    def test_each_tp_serves_its_checkpoint_and_one_line_serves_another(self):
         # From 3.16.0 Jammed XSFP4 NZ5 at TP=2 and XSFP4 at TP=3 and TP=4 (tp*.env); the rank file's CHECKPOINT line
         # changes that and nothing else, and an empty one keeps the TP's.
         for tp in SIZES:
