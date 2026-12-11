@@ -54,7 +54,7 @@ rankどうしは共有の鍵を互いに示し、エンジンは鍵の無い、�
 (umask 077; head -c 32 /dev/urandom | base64 > ~/glm53-tf3/rank.key)   # rankどうしの鍵、/work/rank.key に
 ```
 
-そのホストから、他の機械を通さずにホストどうしのリンクで、他の全ホストのWORKのディレクトリへ写し（`scp -p ~/glm53-tf3/rank.key <そのホストのリンク上のアドレス>:glm53-tf3/`）、各ホストで `chmod 600 ~/glm53-tf3/rank.key` を実行します。全ホストが同じファイルを持ちます。ファイルが無いか、他の利用者に何かのpermissionがあると、`serve.sh` はエンジンの前で止まり、`cluster.sh start` はrankを起動する前に全ホストのものを確かめます。rankのファイルの `TF_RANK_SECRET_FILE` の行は別のファイルを名指します（[設定](docs/configuration.ja.md#rankのファイル)）。`cluster.sh` はそれを確かめません。鍵を替えるときは、全ホストのファイルを置き換えて起動し直します。
+そのホストから、他の機械を通さずにホストどうしのリンクで、他の全ホストのWORKのディレクトリへ写し（`scp -p ~/glm53-tf3/rank.key <そのホストのリンク上のアドレス>:glm53-tf3/`）、各ホストで `chmod 600 ~/glm53-tf3/rank.key` を実行します。全ホストが同じファイルを持ちます。ファイルが無いか、他の利用者に何かのpermissionがあると、`serve.sh` はエンジンの前で止まり、`cluster.sh start` はrankを起動する前に全ホストのものを確かめます。rankのファイルの `TF_RANK_SECRET_FILE` の行は別のファイルを名指します（[設定](docs/configuration.ja.md#rankのファイル)）。そのホストでは `cluster.sh` はそれも `rank.key` も確かめず、`serve.sh` が名指されたファイルを確かめます。鍵を替えるときは、全ホストのファイルを置き換えて起動し直します。
 
 エンジンにはホストでのbuildの段がありません。kernelはbinaryの中にあります。
 

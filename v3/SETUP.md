@@ -54,7 +54,7 @@ The ranks prove a shared key to each other, and the engine refuses ranks on more
 (umask 077; head -c 32 /dev/urandom | base64 > ~/glm53-tf3/rank.key)   # the ranks' key, at /work/rank.key
 ```
 
-Copy it from that host into every other host's WORK directory over the hosts' own link, not through another machine (`scp -p ~/glm53-tf3/rank.key <the host's address on the link>:glm53-tf3/`), and run `chmod 600 ~/glm53-tf3/rank.key` on each. Every host holds the same file. `serve.sh` stops before the engine when it is missing or other users have any permission on it, and `cluster.sh start` checks every host's before it starts a rank. A `TF_RANK_SECRET_FILE` line in the rank file names another file ([configuration](docs/configuration.md#rank-file)), which `cluster.sh` does not check. To change the key, replace the file on every host and start again.
+Copy it from that host into every other host's WORK directory over the hosts' own link, not through another machine (`scp -p ~/glm53-tf3/rank.key <the host's address on the link>:glm53-tf3/`), and run `chmod 600 ~/glm53-tf3/rank.key` on each. Every host holds the same file. `serve.sh` stops before the engine when it is missing or other users have any permission on it, and `cluster.sh start` checks every host's before it starts a rank. A `TF_RANK_SECRET_FILE` line in the rank file names another file ([configuration](docs/configuration.md#rank-file)); on that host `cluster.sh` checks neither it nor `rank.key`, and `serve.sh` checks the file it names. To change the key, replace the file on every host and start again.
 
 The engine needs no build step on the host: its kernels are in the binary.
 

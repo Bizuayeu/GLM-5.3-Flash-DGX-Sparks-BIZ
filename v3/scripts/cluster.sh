@@ -69,10 +69,13 @@ start)
     $SSH "${H[$r]}" "mkdir -p $WORK/logs" || exit 1
   done
   # The ranks' key on every host, as serve.sh and the engine take it: WORK/rank.key a regular file (through links)
-  # with no group or other permission bit. A rank file naming another key is not checked here; serve.sh checks it.
+  # with no group or other permission bit. A host whose rank file (WORK/rank.env) names another key, a
+  # TF_RANK_SECRET_FILE line with a value, is not checked here: serve.sh checks the key it names.
   keyless=
   for r in "${!H[@]}"; do
-    why=$($SSH "${H[$r]}" "f=$WORK/rank.key; if [ ! -f \"\$f\" ]; then echo 'is missing'; \
+    why=$($SSH "${H[$r]}" "f=$WORK/rank.key; \
+if grep -Eqs '^[[:space:]]*(export[[:space:]]+)?TF_RANK_SECRET_FILE=[^[:space:]#]' $WORK/rank.env; then :; \
+elif [ ! -f \"\$f\" ]; then echo 'is missing'; \
 elif [ -n \"\$(find -L \"\$f\" -maxdepth 0 -perm /077)\" ]; then echo 'is open to other users (chmod 600 it)'; fi") \
       || why="cannot be checked (ssh failed)"
     [ -z "$why" ] || { echo "rank $r ${H[$r]}: $WORK/rank.key $why; the ranks' key, SETUP.md step 4"; keyless=1; }

@@ -119,12 +119,14 @@ class ClusterTests(unittest.TestCase):
         fails_socket=(),
         key_mode=0o600,
         host_keys=None,
+        rank_files=None,
     ):
         """Runs ``cluster.sh CLUSTER_ENV ARGS`` against hosts h0 h1 … (rank order) and returns its exit code,
         output and errors, the ssh calls as (host, command), the sleeps, and the memory guard's starts as
         (host, arguments), with the temporary folder written ROOT. Every host's WORK is ROOT/work, which holds
         the ranks' key with key_mode; host_keys, a mode or None (no key) by host, gives each host a WORK of its
-        own, ROOT/hosts/HOST, for the key check alone (a rank's log is still written to ROOT/work)."""
+        own, ROOT/hosts/HOST, for the key check alone (a rank's log is still written to ROOT/work); rank_files,
+        a text by host, is that host's rank.env in its WORK."""
         hosts = [f"h{r}" for r in range(tp)] if hosts is None else hosts
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -172,6 +174,9 @@ class ClusterTests(unittest.TestCase):
                 if mode is not None:
                     (place / "rank.key").write_text("k" * 44 + "\n", encoding="utf-8")
                     (place / "rank.key").chmod(mode)
+            for host, text in (rank_files or {}).items():
+                folder = f"hosts/{host}" if host_keys is not None else "work"
+                (root / folder / "rank.env").write_text(text, encoding="utf-8")
             env_file = root / "cluster.env"
             env_file.write_text(
                 f'TP={tp}\nHOSTS="{" ".join(hosts)}"\nCHECKOUT={root}/checkout\nWORK={work}\n',
@@ -319,6 +324,36 @@ class ClusterTests(unittest.TestCase):
         )
         self.assertEqual(self.launches(run), [])
         self.assertEqual(run.watches, [])
+
+    def test_a_host_whose_rank_file_names_another_key_is_left_to_serve_sh(self):
+        # serve.sh checks the key a TF_RANK_SECRET_FILE line names; an empty value is serve.sh's
+        # own /work/rank.key, which cluster.sh checks. Every host's WORK below is ROOT/work, with
+        # no rank.key in it.
+        for line in (
+            "TF_RANK_SECRET_FILE=/work/other.key\n",
+            "export TF_RANK_SECRET_FILE=/run/k\n",
+        ):
+            with self.subTest(line=line):
+                run = self.cluster(
+                    2, "start", "L", key_mode=None, rank_files={"h0": line}
+                )
+                self.assertEqual(run.code, 0, run.out + run.err)
+                self.assertIn("READY after", run.out)
+        keys = {"h0": 0o600, "h1": None}
+        for line in (
+            "TF_RANK_SECRET_FILE=\n",
+            "# TF_RANK_SECRET_FILE=/run/k\n",
+            "MASTER=x\n",
+        ):
+            with self.subTest(line=line):
+                run = self.cluster(
+                    2, "start", "L", host_keys=keys, rank_files={"h1": line}
+                )
+                self.assertEqual(run.code, 1)
+                self.assertIn(
+                    "rank 1 h1: ROOT/hosts/$STUB_HOST/rank.key is missing", run.out
+                )
+                self.assertEqual(self.launches(run), [])
 
     def test_a_private_key_lets_the_start_go_on(self):
         for mode in (0o600, 0o400, 0o700):
