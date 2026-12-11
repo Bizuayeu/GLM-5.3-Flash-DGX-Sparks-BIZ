@@ -271,7 +271,7 @@ v3/
                     decode-check・decode-divergence・score-nll・bench・long-input・mojibake
   config/           tp2.env、tp3.env、tp4.env（TPごとの配信の既定）、xsfp4.lock.json（XSFP4）、
                     jammed.lock.json（Jammed XSFP4）、nz5.lock.json（Jammed XSFP4 NZ5）、
-                    engine.lock.json（エンジンのcommit、Zigのcompiler、xgrammar）、nll_set.json（NLL採点セット）
+                    engine.lock.json（エンジンのcommit、Zigのcompiler、xgrammar、mediaのlibrary、buildのflag）、nll_set.json（NLL採点セット）
   requirements/     huggingface.lock.txt：ダウンロードとその検証に使うHugging Faceのclient
   docker/           Dockerfile：image。エンジンは ENGINE_REF で固定
                     Dockerfile.build：build用のimage。エンジンをbuildし、そのGPUのテストを回す

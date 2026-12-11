@@ -271,7 +271,7 @@ v3/
                     decode-check, decode-divergence, score-nll, bench, long-input, mojibake
   config/           tp2.env, tp3.env, tp4.env (the serving defaults by TP size), xsfp4.lock.json (XSFP4),
                     jammed.lock.json (Jammed XSFP4), nz5.lock.json (Jammed XSFP4 NZ5),
-                    engine.lock.json (the engine commit, the Zig compiler and xgrammar), nll_set.json (the NLL set)
+                    engine.lock.json (the engine commit, the Zig compiler, xgrammar, the media libraries and the build flags), nll_set.json (the NLL set)
   requirements/     huggingface.lock.txt: the Hugging Face client for the download and its verification
   docker/           Dockerfile: the image, with the engine pinned by ENGINE_REF
                     Dockerfile.build: the build image, where the engine is built and its GPU tests run
