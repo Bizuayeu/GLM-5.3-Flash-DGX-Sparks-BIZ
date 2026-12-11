@@ -326,6 +326,24 @@ def definitions(name):
     return found
 
 
+class TelemetryDirTests(unittest.TestCase):
+    """Every host tool reads an empty or blank GB10_TELEMETRY_DIR as unset: the default directory."""
+
+    def test_an_empty_or_blank_directory_is_the_default(self):
+        for name, attribute in (
+            ("gb10-telemetry", "OUT"),
+            ("cool-gate", "LOG_DIR"),
+            ("thermal-watch", "LOG_DIR"),
+            ("gb10-heat-cap", "LOG_DIR"),
+        ):
+            for value in ("", "  "):
+                with self.subTest(tool=name, value=value):
+                    script = load(name, value)
+                    self.assertEqual(
+                        getattr(script, attribute), "/var/log/gb10-telemetry"
+                    )
+
+
 class CopiesBetweenToolsTests(unittest.TestCase):
     """Each tool is installed on its own (install.sh puts gb10-heat-cap alone in /usr/local/sbin), so each keeps
     its own copy of what it shares with another; the copies stay the same."""

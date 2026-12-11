@@ -23,7 +23,10 @@ import subprocess
 import sys
 import time
 
-LOG_DIR = os.environ.get("GB10_TELEMETRY_DIR", "/var/log/gb10-telemetry")
+# An empty or blank value is unset (as gb10-heat-cap reads it).
+LOG_DIR = (
+    os.environ.get("GB10_TELEMETRY_DIR") or ""
+).strip() or "/var/log/gb10-telemetry"
 # The rule used on the reference hosts: two readings in a row at or above 94.0 C. In
 # their records 95.0 C (2026-10-15, never twice in a row) is the highest that ended
 # without a power-off.
