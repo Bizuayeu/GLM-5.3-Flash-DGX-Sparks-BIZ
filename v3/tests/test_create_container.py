@@ -50,7 +50,11 @@ class CpusetTests(unittest.TestCase):
         self.assertEqual(self.cpuset(GB10, CPUSET="5-9,15-19"), "5-9,15-19")
 
 
-DOCKER = '#!/bin/bash\nprintf "%s\\n" "$@" > "$DOCKER_ARGS"\n'
+# Also notes whether the folder mounted at /work existed when docker was run.
+DOCKER = (
+    '#!/bin/bash\nprintf "%s\\n" "$@" > "$DOCKER_ARGS"\n'
+    'for a in "$@"; do case $a in *:/work) [ -d "${a%:/work}" ] && : > "$DOCKER_ARGS.work";; esac; done\n'
+)
 
 
 @unittest.skipIf(os.name == "nt", "runs bash")
@@ -87,6 +91,7 @@ class DockerRunTests(unittest.TestCase):
                 text=True,
                 check=False,
             )
+            self.work_made = (root / "args.work").exists()
             args = root / "args"
             sent = (
                 args.read_text(encoding="utf-8").splitlines() if args.exists() else None
@@ -127,6 +132,13 @@ class DockerRunTests(unittest.TestCase):
                 "infinity",
             ],
         )
+
+    def test_the_work_folder_is_made_before_docker_mounts_it(self):
+        # A rootful docker makes a missing bind source owned by root, and the operator's
+        # rank.env and rank.key could not be written into it.
+        run, _, _ = self.create()
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertTrue(self.work_made)
 
     def test_the_cores_the_name_and_a_writable_cache_reach_docker(self):
         run, sent, root = self.create(
