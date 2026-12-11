@@ -16,18 +16,21 @@ STATE = ROOT / "state"
 # 3.16.0 Jammed XSFP4 NZ5 at TP=2 (3.12.0 to 3.15.0 served Jammed XSFP4 there) and XSFP4 at
 # TP=3 and TP=4. One of the two is required (up to 3.11.x a run without either fetched XSFP4).
 # A rank file's CHECKPOINT line serves another one at its lock's revision.
-LOCK_PATH = LINE / "config/xsfp4.lock.json"
-LOCKS = {
-    "xsfp4": LOCK_PATH,
-    "jammed": LINE / "config/jammed.lock.json",
-    "nz5": LINE / "config/nz5.lock.json",
+# Each checkpoint's name, label and lock under config/; the names, locks and help below are read from it.
+CHECKPOINT_TABLE = {
+    "xsfp4": ("XSFP4", "xsfp4.lock.json"),
+    "jammed": ("Jammed XSFP4", "jammed.lock.json"),
+    "nz5": ("Jammed XSFP4 NZ5", "nz5.lock.json"),
 }
+LOCKS = {name: LINE / "config" / lock for name, (_, lock) in CHECKPOINT_TABLE.items()}
+LOCK_PATH = LOCKS["xsfp4"]
 CHECKPOINTS = tuple(LOCKS)
 TP_CHECKPOINTS = {2: "nz5", 3: "xsfp4", 4: "xsfp4"}
-CHECKPOINT_HELP = (
-    "xsfp4 (XSFP4, kept under state/xsfp4), jammed (Jammed XSFP4, kept under state/jammed) "
-    "or nz5 (Jammed XSFP4 NZ5, kept under state/nz5)"
-)
+_SHOWN = [
+    f"{name} ({label}, kept under state/{name})"
+    for name, (label, _) in CHECKPOINT_TABLE.items()
+]
+CHECKPOINT_HELP = ", ".join(_SHOWN[:-1]) + " or " + _SHOWN[-1]
 
 
 def checkpoint_sizes(table):
