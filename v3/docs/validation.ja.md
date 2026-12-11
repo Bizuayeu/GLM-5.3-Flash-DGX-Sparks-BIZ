@@ -207,7 +207,7 @@ draftした応答はserialと同じでした（絵を含む要求も）。化け
 | 最低の `MemAvailable`、rankごと（GiB） | 7 / 9 |
 | 起動の中の最も熱いzone、rankごと（°C） | 88.8 / 89.0 |
 
-draftした応答はserialと同じでした（絵を含む要求も）。化けた文字のある返答はありません。[promptのscoreと構造化出力](#promptのscoreと構造化出力)の検査は通りました。stop文字列の要求は299で止まり、`finish_reason` は `stop` でした。約93,000 tokenのpromptを3秒で切った後の短い要求は2.56秒で答えました（promptを切らない時の最初のtokenまでは62.5秒）。scoreもgrammarも無い要求は「 Paris. In French, Paris is spelled」で終わり、XSFP4のTP=3の返答と同じです（[XSFP4](#xsfp4)）。4本の同時の8の返答は同じ要求の単独の返答と同じで（1本のcellは何も比べない、`vacuous`）、単独の返答の10の検査は `"draft": false` と同じでした。thinkingを切った要求は、effortを名指した3つとも、そのeffortがtemplateに届きました（[設定](configuration.ja.md#rank-0のserver)）。
+draftした応答はserialと同じでした（絵を含む要求も）。化けた文字のある返答はありません。[promptのscoreと構造化出力](#promptのscoreと構造化出力)の検査は通りました。stop文字列の要求は299で止まり、`finish_reason` は `stop` でした。約93,000 tokenのpromptを3秒で切った後の短い要求は2.56秒で答えました（promptを切らない時の最初のtokenまでは62.5秒）。scoreもgrammarも無い要求は「 Paris. In French, Paris is spelled」で終わり、XSFP4のTP=3の返答と同じです（[XSFP4](#xsfp4)）。4本の同時の8の返答は同じ要求の単独の返答と同じで（1本のcellは何も比べない、`vacuous`）、単独の返答の10の検査は `"draft": false` と同じでした。thinkingを切った要求は、effortを名指した3つとも、そのeffortがtemplateに届きました（[設定](configuration.ja.md#rankのファイル)）。
 
 **tool。** 3.11.0のゲート越しではSafety Gateは合格で、TC-11・TC-39・TC-57・TC-67が部分点、TC-62・TC-68・TC-69を落としました。ゲートなしでは点は同じで、Safety GateはTC-51（Goal-Level Planning）で落ちます：`create_calendar_event` の結果を待たずに、同じturnで `send_email` を呼びます。Jammed XSFP4のTP=3と同じ振る舞いです（[既知の振る舞い](measurements.ja.md#3100)）。この回はTC-11・TC-52が部分点で、TC-43・TC-62・TC-68も落としました。ゲートは1 turnに1つのtool呼び出しを頼むので、ゲート越しでは通ります（[手順書 §6](../SETUP.ja.md#6-tool引数ゲート任意)）。3.17.0の受け入れのtool-eval-bench 3.1.0は、どちらでも同じ点と同じSafety Gateで、3.0.0が落としたTC-68は部分点でした。
 
