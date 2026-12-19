@@ -208,11 +208,11 @@ The two lines' containers both claim every GPU: run one line's engine at a time 
 | Prefill of 38,960 tokens (tok/s, median of three) | 1,542.5 | 1,888.2 | 1,850.5 |
 | 199,307-token prompt (s) | 132.5 | 105.2 | 107.5 |
 | 499,254 and 1,035,295-token prompts, first token (s) | 343.4 / 759.8 | 273.8 / 631.5, with the heat waits above | 275.1 / 599.1 |
-| A prompt of about 93,000 tokens cut 3 s in: the next request answered after (s), against the uncut prompt's first token | ⟦3.20.0: a3200-2's stop.out⟧ | 1.63 against 48.9 | 1.46 against 50.8 |
+| A prompt of about 93,000 tokens cut 3 s in: the next request answered after (s), against the uncut prompt's first token | 2.54 against 62.5 | 1.63 against 48.9 | 1.46 against 50.8 |
 | Teacher-forced NLL, ja / en / code / math | 2.5517 / 2.9273 / 1.3136 / 0.6200 | 2.5369 / 2.9244 / 1.3098 / 0.6224 | 2.5262 / 2.9140 / 1.3083 / 0.6248 |
 | tool-eval-bench 3.3.0 through this release's gate / without it | 95 / 92 | 95 / — | — |
 | Japanese and Korean answers with a broken character, temperature 0 / sampled | 0 / 0 | 0 / 0 | 0 / 0 |
-| Forty replies of up to 1,024 tokens after 6,000-token prompts (s, hottest zone of rank 0's host) | 1,234.2, ⟦3.20.0: a3200-2's telemetry⟧ | 904.1, 85.8 °C | 792.5, ⟦3.20.0: a20's burst on 04's telemetry⟧ |
+| Forty replies of up to 1,024 tokens after 6,000-token prompts (s, hottest zone of rank 0's host) | 1,234.2, 76.1 °C | 904.1, 85.8 °C | 792.5, 74.7 °C |
 | Hottest zone of a launch, by rank (°C) | 89.1 / 89.1 | 92.5 / 92.2 / 90.2 | 82.5 / 82.0 / 80.5 / 83.4 |
 | Lowest `MemAvailable`, by rank (GiB) | 7 / 9 | 15 / 16 / 21 | 12 / 14 / 13 / 13 |
 
