@@ -58,6 +58,10 @@ The NLL set and the scorer as [validation](validation.md#teacher-forced-nll) des
 
 tool-eval-bench with 1.x's invocation through the tool-argument gate ([validation](validation.md#tools-through-the-tool-argument-gate)), one trial at each TP size. Its 69 scenarios run back to back without cooling.
 
+## FreedomBench
+
+From 3.20.0, at TP=3 in the full bench, with nothing else on the engine. The runner is a port of v1's to v3's API, kept outside the repository: the question parsing (literals, no upstream Python executed), the prompt and option order, the translation and case checks, up to five attempts (a retry only when no choice was extracted) and the 8,192-token budget are v1's, and v1's scorer (`v1/glm53_setup/validation/freedom_scoring.py`) scores the answers unchanged. Each request names what v1's profile set, temperature 0, seed 42, effort low, `clear_thinking` and 600 s, since the engine's own defaults differ (temperature 1.0, effort high). Every input is checked by its hash before anything is asked: upstream's questions and classifier at FreedomBench 1.0.2 (`cc037ac7b2`), the Japanese translation and FB-05's case file. The suites are FB-02, the 60 pinned English questions; FB-04, the reviewed Japanese translation `ja-1`; and FB-05 type M's S arm at the front, middle and end of its memo, 96 cases ([1.x's FreedomBench](../../v1/docs/freedombench.md) says what each is). Launches are compared by the sha256 of every question's final letter.
+
 ## Long runs of replies
 
 Forty requests back to back with no pause, not streamed. Each is one user message: a line `nonce <a fresh UUID>`, a code block of 200 generated functions (`def helper_<i>(values, scale=<i mod 13 + 1>):` returning `[v * scale + <i> for v in values if v % <i mod 5 + 2>]`), about 6,000 tokens with the chat template, and `Review this module in detail: for each group of helpers, what it does, its bugs and how to fix them.`; up to 1,024 tokens, temperature 0, effort low, `clear_thinking`. It stands for a coding agent's turns, each reading new text and then writing, and runs after the tool-eval at each TP size.

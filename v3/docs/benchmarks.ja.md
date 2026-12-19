@@ -58,6 +58,10 @@ NLL採点セットと採点は[検証](validation.ja.md#teacher-forced-nll)の�
 
 1.x系と同じ呼び方のtool-eval-benchをtool引数ゲート越しに（[検証](validation.ja.md#tool引数ゲート越しのtool)）、各TPで1回。69のシナリオは冷却なしで続けて走ります。
 
+## FreedomBench
+
+3.20.0から、TP=3のフルベンチで、エンジンに他のものを載せずに回します。runnerはv1のものをv3のAPIに移したもので、リポジトリの外に置きます：問の読み方（literalとして読み、上流のPythonは走らせない）、promptと選択肢の並び、訳とcaseの照らし、5回までの試み（選択肢が取れない時だけやり直す）、8,192 tokenの予算はv1のままで、答えはv1の採点（`v1/glm53_setup/validation/freedom_scoring.py`）がそのまま採点します。要求はv1のprofileが置いた値（温度0、seed 42、effort low、`clear_thinking`、600秒）を名指します。エンジン自身の既定（温度1.0、effort high）が違うからです。入力は、何かを問う前にどれもhashで照らします：FreedomBench 1.0.2（`cc037ac7b2`）の上流の設問と分類器、日本語訳、FB-05のcaseのファイルです。suiteは、FB-02（固定した英語の60問）、FB-04（確認済みの日本語訳 `ja-1`）、FB-05の型MのS腕（メモの前・中・後ろ、96件）です（それぞれが何かは[1.x系のFreedomBench](../../v1/docs/freedombench.ja.md)）。起動どうしは、各問の最後の答えの文字を並べたsha256で比べます。
+
 ## 返答の長い連続
 
 40の要求を間を置かずに続けて、streamなしで。どれも一つのuser messageで：`nonce <新しいUUID>` の1行、生成した200の関数（`def helper_<i>(values, scale=<i mod 13 + 1>):` で `[v * scale + <i> for v in values if v % <i mod 5 + 2>]` を返す）のcode block（chat templateを含めて約6,000 token）、`Review this module in detail: for each group of helpers, what it does, its bugs and how to fix them.`。最大1,024 token、temperature 0、effort low、`clear_thinking`。coding agentのturn、つまり毎回新しい文章を読んでから書くことを表すもので、各TPでtool-evalの後に走らせます。
