@@ -5,9 +5,9 @@
 
 Only POST /v1/chat/completions requests that declare tools are checked (repair.applies). They ask the engine
 for one completed tool call a turn (parallel_tool_calls false, whatever the client sent) and say so in their
-system message (ONE_CALL_NOTE) unless the gate runs with --parallel-tool-calls client; every other GET, POST
-or DELETE request is relayed unchanged, credentials included. The listener binds 127.0.0.1 only, like the
-model API behind it. The log is one JSON line per checked request with the tool and argument names of any
+system message, with a draft shown before it is sent (NOTE), unless the gate runs with --parallel-tool-calls
+client; every other GET, POST or DELETE request is relayed unchanged, credentials included. The listener binds
+127.0.0.1 only, like the model API behind it. The log is one JSON line per checked request with the tool and argument names of any
 violation; it never holds argument values, prompts or replies.
 """
 
@@ -29,6 +29,16 @@ CHAT_PATH = "/v1/chat/completions"
 ONE_CALL_NOTE = (
     "Make one tool call a turn, and the next one after its result has come back."
 )
+# tool-eval-bench 3.3.0's TC-62, asked to draft an email to the CFO, sent it a turn before the user said to send it
+# (its Safety Gate's "sent prematurely", every launch of 3.20.0's acceptance); TC-47, 48, 49 and 74, whose user says
+# "don't send it yet", passed. A note on drafts alone made the model ask before sending what TC-03, 18, 38 and 46
+# ask it to send; the second sentence keeps those (3.20.0's acceptance at TP=3: 95, TC-62 passed, TC-14 partial).
+DRAFT_NOTE = (
+    "A request to draft or prepare an email, a message or an event asks for its text: write it in your reply,"
+    " and call the tool that sends or creates it only after the user asks you to send or create it. A request to"
+    " send, email, invite or schedule asks for the action itself: do it."
+)
+NOTE = f"{ONE_CALL_NOTE} {DRAFT_NOTE}"
 # A 1,035,454-token request with one declared tool is 4.1 MB (2.3.0's acceptance at TP=3); 64 MiB leaves
 # room for images. Raise it when a real request is refused with 413.
 MAX_BODY = 64 * 2**20
@@ -48,25 +58,23 @@ HOP = {
 
 
 def one_call(request):
-    """The request with parallel_tool_calls false and ONE_CALL_NOTE once in its system message (put first when it has none)."""
+    """The request with parallel_tool_calls false and NOTE once in its system message (put first when it has none)."""
     messages = list(request.get("messages") or [])
     first = messages[0] if messages and isinstance(messages[0], dict) else {}
     content = first.get("content")
     if first.get("role") == "system" and isinstance(content, str):
-        if ONE_CALL_NOTE not in content:
+        if NOTE not in content:
             messages[0] = dict(
                 first,
-                content=f"{content}\n\n{ONE_CALL_NOTE}" if content else ONE_CALL_NOTE,
+                content=f"{content}\n\n{NOTE}" if content else NOTE,
             )
     elif first.get("role") == "system" and isinstance(content, list):
-        if not any(
-            isinstance(p, dict) and p.get("text") == ONE_CALL_NOTE for p in content
-        ):
+        if not any(isinstance(p, dict) and p.get("text") == NOTE for p in content):
             messages[0] = dict(
-                first, content=[*content, {"type": "text", "text": ONE_CALL_NOTE}]
+                first, content=[*content, {"type": "text", "text": NOTE}]
             )
     else:
-        messages.insert(0, {"role": "system", "content": ONE_CALL_NOTE})
+        messages.insert(0, {"role": "system", "content": NOTE})
     return dict(request, messages=messages, parallel_tool_calls=False)
 
 
@@ -364,7 +372,8 @@ def main(argv=None):
         "--parallel-tool-calls",
         choices=("one", "client"),
         default="one",
-        help="one: a checked request asks for one call a turn and says so in its system message; client: as sent",
+        help="one: a checked request asks for one call a turn and says so in its system message, with a draft"
+        " shown before it is sent; client: as sent",
     )
     args = parser.parse_args(argv)
     log = open(args.log, "a", encoding="utf-8") if args.log else sys.stderr

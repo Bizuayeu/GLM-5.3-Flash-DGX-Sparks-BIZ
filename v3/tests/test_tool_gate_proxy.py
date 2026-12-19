@@ -202,7 +202,8 @@ class ProxyTests(unittest.TestCase):
         self.assertEqual(len(self.upstream.received), 2)
 
     def test_a_tool_request_asks_for_one_call_and_says_so(self):
-        # tool-eval-bench's TC-51 sent send_email beside create_calendar_event, before that result.
+        # tool-eval-bench's TC-51 sent send_email beside create_calendar_event, before that result; TC-62 sent the
+        # email it was asked to draft, a turn before the user said to send it.
         brief = {"role": "system", "content": "Be brief."}
         sent = [
             TOOL_REQUEST,
@@ -215,12 +216,10 @@ class ProxyTests(unittest.TestCase):
         self.upstream.push_sse(sse(args={"query": "x"}))
         self.request("POST", "/v1/chat/completions", dict(TOOL_REQUEST, stream=True))
         got = [json.loads(b) for _, _, _, b in self.upstream.received]
-        note = {"role": "system", "content": proxy.ONE_CALL_NOTE}
+        note = {"role": "system", "content": proxy.NOTE}
         self.assertEqual([g["parallel_tool_calls"] for g in got], [False] * 4)
         self.assertEqual(got[0]["messages"], [note, *TOOL_REQUEST["messages"]])
-        self.assertEqual(
-            got[2]["messages"][0]["content"], "Be brief.\n\n" + proxy.ONE_CALL_NOTE
-        )
+        self.assertEqual(got[2]["messages"][0]["content"], "Be brief.\n\n" + proxy.NOTE)
         self.assertEqual(got[3]["messages"][0], note)
         self.upstream.push_json(completion("hi"))
         self.request("POST", "/v1/chat/completions", {"messages": []})
@@ -235,11 +234,16 @@ class ProxyTests(unittest.TestCase):
         once = proxy.one_call(dict(TOOL_REQUEST, messages=[system]))
         self.assertEqual(
             once["messages"][0]["content"][-1],
-            {"type": "text", "text": proxy.ONE_CALL_NOTE},
+            {"type": "text", "text": proxy.NOTE},
         )
         self.assertEqual(proxy.one_call(once), once)
         self.assertEqual([m["role"] for m in TOOL_REQUEST["messages"]], ["user"])
         self.assertNotIn("parallel_tool_calls", TOOL_REQUEST)
+
+    def test_the_note_asks_for_one_call_and_for_a_draft_before_a_send(self):
+        self.assertEqual(proxy.NOTE, f"{proxy.ONE_CALL_NOTE} {proxy.DRAFT_NOTE}")
+        for word in ("draft", "send"):
+            self.assertIn(word, proxy.DRAFT_NOTE)
 
     def test_a_request_goes_as_sent_when_the_gate_is_told_so(self):
         gate = proxy.make_server(
