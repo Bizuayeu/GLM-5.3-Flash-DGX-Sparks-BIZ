@@ -77,16 +77,16 @@ class ReleaseDefaultsTests(unittest.TestCase):
                 int(values["TF_KV_SHARE"]), 4 * int(values["PARALLEL"])
             )
 
-    def test_every_tp_keeps_nan_index_scores_and_writes_the_copies_off(self):
-        # From 3.17.0, every size: TF_GLM_INDEX_NAN on (upstream 1.4.2, off by default), and the copies written off,
-        # as upstream's own: on, one stream decoded a fifth slower at TP=3 and TP=4. The engine refuses
+    def test_every_tp_keeps_nan_index_scores_and_writes_the_copies_on(self):
+        # From 3.17.0, every size: TF_GLM_INDEX_NAN on (upstream 1.4.2, off by default). From 3.20.0 (upstream
+        # 1.4.6) the copies on at every size, where 3.17.0 to 3.19.0 wrote them off. The engine refuses
         # TF_GLM_COPY_SHARE=1 without TF_GLM_COPIES=1 (glm/cuda_copy_policy.zig), so both stay together.
         for tp in SIZES:
             values = defaults(tp)
             for name, value in (
                 ("TF_GLM_INDEX_NAN", "1"),
-                ("TF_GLM_COPIES", "0"),
-                ("TF_GLM_COPY_SHARE", "0"),
+                ("TF_GLM_COPIES", "1"),
+                ("TF_GLM_COPY_SHARE", "1"),
             ):
                 self.assertEqual(values[name], value, (tp, name))
 
@@ -534,12 +534,12 @@ class ServeTests(unittest.TestCase):
             for rank in range(tp):
                 with self.subTest(tp=tp, rank=rank):
                     env = self.serve(tp, rank=str(rank))[1]
-                    self.assertEqual([env[n] for n in names], ["1", "0", "0"])
+                    self.assertEqual([env[n] for n in names], ["1", "1", "1"])
         env = self.serve(2, "TF_GLM_INDEX_NAN=0\n")[1]
-        self.assertEqual([env[n] for n in names], ["0", "0", "0"])
-        env = self.serve(2, "TF_GLM_COPIES=1\nTF_GLM_COPY_SHARE=1\n")[1]
-        self.assertEqual([env[n] for n in names], ["1", "1", "1"])
-        env = self.serve(2, "TF_GLM_COPY_SHARE=1\n")[1]
+        self.assertEqual([env[n] for n in names], ["0", "1", "1"])
+        env = self.serve(2, "TF_GLM_COPIES=0\nTF_GLM_COPY_SHARE=0\n")[1]
+        self.assertEqual([env[n] for n in names], ["1", "0", "0"])
+        env = self.serve(2, "TF_GLM_COPIES=0\n")[1]
         self.assertEqual((env["TF_GLM_COPIES"], env["TF_GLM_COPY_SHARE"]), ("0", "1"))
 
     def test_the_wire_can_be_turned_off_with_a_zero(self):
