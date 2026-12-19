@@ -4,6 +4,65 @@
 
 今の版より前の3.x系の各版が受け入れで測った値を、新しい順に並べます。今の版の値はREADMEの[リリースでの測定値](../README.ja.md#リリースでの測定値)にあり、次の版が出るとその版の項をここへ移します。値の取り方は[ベンチマークの方法](benchmarks.ja.md)に、起動を受け入れる基準値は[検証](validation.ja.md)にあります。
 
+## 3.19.0
+
+**3.19.0**（2026-12-11、エンジン `4781e283`、3.18.0のimage `glm53-tf3:3.18.0`）。参照機の3台のリングで、それ自身の `serve.sh` と `cluster.sh` で全containerを効率coreに置いてTP=3を1回起動しました。decode検査は再び3.17.0のhashを返しました。thinkingを切って問う長い入力（`long-input --effort none`）は、199,308・499,255・1,035,296 tokenで合言葉をすべて見つけ、最初のtokenまで103.3・271.2・614.2秒でした。長い2つは熱で6秒と10秒待ち、最も長いpromptの途中でrank 0の熱の上限がホストを2,200 MHzから2,000 MHzに下げました。`agent-turns` はtoolを呼び、2つ目と3つ目の要求は8,192 tokenをpromptのcacheから再開し、手番の印を持つ返事はありませんでした（[検証](validation.ja.md#長い入力)）。起動が測ったexpertの形は `classic`（1・2・6・24・32行は `factored`）です。TP=2とTP=4は起動していません。
+
+## 3.18.0
+
+**3.18.0**（2026-12-11、エンジン `4781e283`、3.17.0と同じbinary、image `glm53-tf3:3.18.0`）。参照機でリリースの木からbuildしたimageは、3.17.0のエンジンをbyteまで同じに持ちます。`/usr/local`・`/opt`・`/usr/share/doc/tf3`・`/etc` の下の1,550のファイルのうち、3.17.0のimageと違うのは `serve.sh` と `tp2.env`・`tp3.env`・`tp4.env` だけで（ほかにcontainerごとの `/etc/hostname` と `/etc/hosts`）、リリースのファイルの注釈でない行は3.17.0のものです。代わりのエンジンで回した `serve.sh` は、どのTPでも8つのrankのファイルに3.17.0と同じ引数・環境・起動の行・断りを返しました。参照機の3台のリングで、それ自身の `serve.sh` と `cluster.sh` で全containerを効率coreに置いてTP=3を起動し、decode検査と `bench --kinds edit` を回して、3.17.0の起動と同じhashと返答（[検証](validation.ja.md)の基準値）を返しました。熱で待ってはいません。起動が測ったexpertの形は `factored`（3・4・12・32行は `classic`）で、3.17.0の起動では3・4・8・12行でした。形は新しいcontainerの初めのloadで測って決まります。3.17.0の受け入れでも、同じエンジンの4つの新しいcontainerのTP=3の初めの起動が3通りの形（`classic` が3・4・12・16行で2回、3・4・12行、3・4・8・12行）を測り、hashは同じでした。この前の1回の起動は、形が3.17.0と同じことを求めた受け入れの照らしで、検査の前に止まりました。この起動は形を記録し、tokenを照らしました。TP=2とTP=4はこのimageで起動しておらず、下の表と数は3.17.0のimageのものです。
+
+## 3.17.0
+
+**3.17.0**（2026-12-10〜11、エンジン `4781e283`、上流1.4.2そのもの、image `glm53-tf3:3.17.0`）。エンジンはこの系列のcommitを持たない上流1.4.2で、リリースのファイルは `TF_GLM_INDEX_NAN` をonにし、写しをoffと書きます。checkpointは3.16.0と同じで、TP=2はJammed XSFP4 NZ5、TP=3とTP=4はXSFP4です（[checkpoint](../README.ja.md#checkpoint)）。リリースのimageを、全containerを効率coreに置いて、それ自身の `serve.sh` と `cluster.sh` で夜に起動しました。rankのファイルには、名指した所のほか何も書いていません。TP=2は3.16.0と同じく `tp2-04-05` のexampleの対、TP=3は参照機の3台のリング、TP=4は参照機の4台のリングで回しました。どのTPでも、全検査の起動（TP=3ではtool-eval-benchを2回目の起動で回し、TP=4では回さない）、decode検査と `bench --kinds edit` をもう一度回したリリースのファイルの2回目の起動（TP=2とTP=4では `bench --kinds decode` と同時の要求も）、rankのファイルで `TF_GLM_INDEX_NAN=0`・`TF_GLM_COPIES=0`・`TF_GLM_COPY_SHARE=0` にして3つともoffにした起動、`TF_GLM_COPIES=1` と `TF_GLM_COPY_SHARE=1` で写しをonにした起動（初めの受け入れの既定）です。後の2つはdecode検査、`bench` のdecodeとedit、同時の要求を回しました。TP=2ではほかに、KVのpageの上のFP8のlatent cacheの起動（両rankのファイルに `TF_KV_PAGES=on`、`cluster.sh` のlabelの後に `--kv-cache fp8`）と、`PARALLEL=` を空にした起動、TP=4では `TF_GLM_PREFILL_REDUCE=split` の起動（3.16.0と同じく、rankは名前を挙げて断りました）と、decodeのgridの2回の起動です。TP=4の2回目の起動とswitchの2つの起動は、rank 0のファイルで `TF_GLM_EXPERT_FORM=classic` を名指し、2回目の起動が測った窓の値付けの上で走りました。gridの起動は `factored` を名指しました。decode検査のhash、`bench --kinds edit` の返答、NLLはどのTPでも3.16.0のもので、TP=2とTP=3では[検証](validation.ja.md)の基準値です。それを回した起動はどれも同じ値を返しました。違うのは、自分のtokenを持つFP8のlatent cacheの起動だけです。switchの起動の同時のgreedyの返答は、リリースのファイルの起動と同じでした。199,307・499,254・1,035,295 tokenのpromptの合言葉は、どのTPでもすべて見つかりました。見張りが止めた起動はありません。TP=2とTP=4では熱で待った起動は無く、ホストの[熱の上限](../../host/README.ja.md#熱で下げる上限)がclockを下げた事もありません。TP=3では499,254 tokenのpromptが熱で2秒、1,035,295 tokenのpromptが10秒待ち、長い方のpromptの途中で、熱の上限がrank 0のホストを2,200 MHzから2,000 MHzに下げました。表のその行のTP=3の2つの数はこの待ちを含み、長い方は下がったclockも含みます。draftありのdecodeの速さは各checkpointが自分で書いた返答とエンジンの上の数で、3.16.0の数（[前の版の測定値](#3160)）とは並べません。並べるのはpromptの速さと、draftを切ったTP=4のdecodeの1 stepです。
+
+| 3.17.0 | TP=2、Jammed XSFP4 NZ5 | TP=3、XSFP4 | TP=4、XSFP4 |
+|---|---|---|---|
+| 起動（秒）：全検査の起動 / 2回目の起動 | 129 / 53 | 127 / 56 | 128 / 63 |
+| decode検査 count / prose / code（tok/s） | 52.53 / 36.56 / 44.72 | 75.02 / 50.12 / 63.51 | 74.08 / 58.86 / 74.99 |
+| MTPの受理長、同じタスク | 3.921 / 1.996 / 2.931 | 4.056 / 1.999 / 3.340 | 3.318 / 2.044 / 3.290 |
+| `bench --kinds decode`（tok/s、中央値） | 55.80 | 79.50 | 91.32 |
+| `bench --kinds edit`（tok/s、中央値） | 141.73 | 194.73 | 242.01 |
+| 38,960 tokenのprefill（tok/s、3回の中央値） | 1,525.9 | 2,014.8 | 1,887.8 |
+| 199,307 tokenのprompt（秒） | 132.2 | 100.6 | 107.1 |
+| 499,254 tokenと1,035,295 tokenのprompt、最初のtoken（秒） | 343.6 / 762.8 | 260.6 / 587.7（上の熱の待ちを含む） | 274.9 / 595.9 |
+| 約93,000 tokenのpromptを3秒で切った後、次の要求が答えるまで（秒）、切らないpromptの最初のtokenとの比べ | 2.56（62.5） | 1.29（47.5） | 1.63（51.0） |
+| teacher-forced NLL、ja / en / code / math | 2.5517 / 2.9273 / 1.3136 / 0.6200 | 2.5369 / 2.9244 / 1.3098 / 0.6224 | 2.5262 / 2.9140 / 1.3083 / 0.6248 |
+| tool-eval-bench 3.1.0、3.11.0のゲート越し / ゲートなし | 93 / 93 | 94 / — | — |
+| 化けた文字のある日本語と韓国語の答え、temperature 0 / sampled | 0 / 0 | 0 / 0 | 0 / 0 |
+| 6,000 tokenのpromptの後の最大1,024 tokenの40の返答（秒、rank 0のホストの最も熱いzone） | 1,209.2、75.8 °C | 869.9、85.6 °C | 774.6、75.1 °C |
+| 起動の中で最も熱いzone、rankごと（°C） | 88.8 / 89.0 | 92.7 / 90.4 / 89.2 | 80.7 / 82.2 / 81.4 / 82.8 |
+| 最も低い `MemAvailable`、rankごと（GiB） | 7 / 9 | 15 / 16 / 21 | 13 / 14 / 13 / 13 |
+
+- **起動。** 各TPの最初の起動は、buildの最初のdraftありのloadとして窓の値付けとexpertの形を測り、127〜129秒かかりました。それを保った起動は48〜56秒、rank 0のファイルで名指した形かFP8のlatent cacheのために測り直した起動は63〜75秒です。
+- **NaNのscore。** 3つともoffの起動を1回ずつ、TP=2とTP=4ではリリースのファイルの2回、TP=3では1回と並べると、decode検査のhash、`bench --kinds edit` の返答、同時のgreedyの返答はどのTPでも同じでした。`bench --kinds decode` は、TP=2で55.80と56.29 tok/sに対して55.88、TP=3で79.50に対して78.11、TP=4では同じ形と窓の値付けで94.03に対して94.02でした。エンジンが選んだ形の上のTP=4の全検査の起動は91.32で、94.51・88.81・91.32の中央値です。起動は交互に回しておらず、これらの差をswitchのものとは読みません。
+- **写し。** 写しをonにしてもtokenは同じで、リリースのファイルが `MTP_CONFIDENCE=0.5` を置くTPでは1本のstreamのdecodeが遅くなりました：`bench --kinds decode` はTP=3で79.50 tok/sに対して64.69（−18.6%）、TP=4で94.03に対して76.27（−18.9%）、decode検査の `count` は75.02に対して59.43、74.33に対して61.20です。`MTP_CONFIDENCE` をoffに置くTP=2では、decodeが55.80と56.29に対して54.93、countが52.53と52.12に対して51.18でした。`bench --kinds edit` はどのTPでも写しありの方が速く、TP=2で141.73と144.19に対して149.80、TP=3で194.73に対して198.47、TP=4で245.49に対して248.72です。4本と8本の同時の要求は、どのTPでもリリースのファイルの合計の速さから3%以内でした（TP=4は形のそろった2回目の起動と比べて）。TP=3の1本では、sampledで59.6に対して33.2 tok/s、greedyで72.1に対して58.3です。どれも1回ずつの起動で、交互には回していません（[3.17.0が写しを切った理由](../CHANGELOG.ja.md#3170--2026-12-11)）。
+- **3.16.0との比べ、同じホストで。** 38,960 tokenのpromptは、TP=2で1,504.4に対して1,525.9 tok/s（+1.4%）、TP=3で1,949.8に対して2,014.8（+3.3%）、TP=4で1,867.6に対して1,887.8（+1.1%。自分の3行の幅1,853.4〜1,889.9の内側）で、どれも1回ずつの起動です。199,307 tokenのpromptは133.6・103.1・106.6秒に対して132.2・100.6・107.1秒、1,035,295 tokenのpromptの最初のtokenは、TP=2で760.0秒に対して762.8秒、TP=4で587.3秒に対して595.9秒でした。1.2.10から1.4.2の間の変更それぞれの効きは、分けて測っていません。
+- **TP=4のdecodeの1 stepを、promptの長さとstreamの数ごとに。** 3.16.0と同じgridです。draftを切って（`"draft": false`、greedy、思考なし）、同時に1・4・8本のstreamが、保持した同じprefixから再開する4,096・65,536・262,144・1,040,384 tokenのpromptの上で、256 tokenずつdecodeしました。cellの値は、全streamがdecodeしている間の、streamごとのtokenとtokenの間の時間を全streamぶん集めた中央値を、3回の繰り返しでさらに中央値にしたものです（ms、小さいほど速い）。表は、3.17.0の2回の起動を3.16.0の2回と並べたものです。同じ4台ですが3週間離れていて、交互には回していません。4回とも、rankのファイルに `TF_GLM_PROMPT_TAIL=1`、rank 0のファイルに `TF_GLM_EXPERT_FORM=factored` を置きました。どのstreamの返答も、4回の起動でtokenのhashが同じでした。全cellが速く、差は0.96%から4.87%です：3.17.0の2回の平均が、3.16.0の2回のどちらよりも短い（3.16.0の「速い」の決まり）。3.17.0の2回は、名指した形にその最初の起動が測った窓の値付け（`24.27 ms at 1 row, 37.16 at 4, 100.87 at 32`）の上で、3.16.0の2回は `40.24 ms at 1 row, 37.00 at 4, 97.16 at 32` の上で走りました。TP=4の既定の起動は多くの幅で `classic` を選んだので、gridの形は既定の形ではありません（下）。
+
+  | promptのtoken × stream | 3.16.0の2回（ms） | 3.17.0の2回（ms） | 3.17.0の平均の、3.16.0の平均との差 |
+  |---|---|---|---|
+  | 4,096 × 1 | 26.57 / 26.71 | 25.41 / 25.66 | −4.14% |
+  | 4,096 × 4 | 48.20 / 48.20 | 46.36 / 47.11 | −3.04% |
+  | 4,096 × 8 | 71.94 / 71.98 | 71.15 / 70.70 | −1.44% |
+  | 65,536 × 1 | 27.37 / 27.26 | 25.88 / 26.09 | −4.87% |
+  | 65,536 × 4 | 48.97 / 49.07 | 47.47 / 47.35 | −3.28% |
+  | 65,536 × 8 | 72.53 / 72.50 | 70.55 / 71.11 | −2.32% |
+  | 262,144 × 1 | 27.73 / 27.89 | 26.62 / 26.76 | −4.02% |
+  | 262,144 × 4 | 50.40 / 50.29 | 48.76 / 48.81 | −3.09% |
+  | 262,144 × 8 | 73.27 / 73.24 | 72.23 / 72.70 | −1.08% |
+  | 1,040,384 × 1 | 30.81 / 30.84 | 29.54 / 29.68 | −3.93% |
+  | 1,040,384 × 4 | 62.95 / 63.00 | 61.50 / 61.54 | −2.30% |
+  | 1,040,384 × 8 | 99.58 / 99.83 | 98.88 / 98.62 | −0.96% |
+- **expertの形。** 上流1.3.2（#3249）から、エンジンはbuildの最初のdraftありのloadで、decodeの窓の幅ごとにexpertの2つの形を測り、幅ごとに速い方を保ちます。`factored` が1%より速くなければ `classic` です。XSFP4ではTP=3で `factored`（3・4・8・12行は `classic`）、TP=4で `classic`（1・2・8・32行は `factored`）、TP=2のJammed XSFP4 NZ5では `classic`（6行は `factored`）を保ちました。1.2.10は全ての幅に1つの形を保ち、どちらのcheckpointでもどのTPでも `factored` でした（[設定](configuration.ja.md#各rankが読み比べないもの)）。
+- **loadの行。** rank 0のloadの行は3.16.0と同じmodelを示します：TP=2で84.79 GiB、TP=3で64.11 GiB、TP=4で47.80 GiBです。poolはTP=2で窓1本とprompt cacheの残りの512行のpageを2,973〜2,991、TP=3で窓2本と残りの4,754〜4,762 page、TP=4で窓3本と残りの7,978〜8,029 pageを取りました。保持する状態のslotはTP=2で3.6 GiB、TP=3で5.3 GiB、TP=4で4.0 GiBを取り、全部が入りました。`PARALLEL=` を空にするとエンジンはTP=2でstreamを28本取り（3.16.0では8本）、2,077 pageで、prompt cacheはありません：保持する16状態のslotは1つも入らず、16が1本あたり4を下回るという警告を出しました。rank 0の `kv pool idle` の行は、起動を通して1,891行どれも合っていました：約束されたpageは0で、空きのpageとstoreのpageでpoolの全部です。
+- **メモリ。** TP=2では、rank 0のホストの `MemAvailable` は起動後に8.83〜9.11 GiB、検査が走っている間は8〜9 GiBでした。全検査の起動の画像と動画の検査の間にだけ、7 GiBを3回読みました。起動の時にsystemに残す9 GiBを下回り、memory guardの5 GiBより2 GiB上です。3.16.0の最低は8 GiBでした（[TP=2を1,048,576にする理由](../README.ja.md#配信の既定)）。TP=3では起動後に16.51〜16.55 GiB、最低は15 GiB、TP=4では14.25〜14.73 GiBと、全検査の起動で13 GiB（decodeのgridの2回では12 GiB）です。
+- **TP=2のFP8のlatent cache。** Jammed XSFP4 NZ5に `TF_KV_PAGES=on` と `--kv-cache fp8` を付けると、poolのpageはtokenあたり6.80 KiB（BF16は12.75 KiB）を取ります：512行のpageが5,588（18.55 GiB）で、1,048,576 tokenの窓2本分が、リリースの4本のstreamと16状態のslot全部と並んで入りました。199,307 tokenのpromptは132.2秒に対して143.5秒（+8.6%）で合言葉を見つけ、`bench --kinds decode` は自分の返答の上で52.74 tok/s、decode検査のtokenはBF16のcacheと違いました（[制限](../README.ja.md#制限)）。
+- **切ったpromptの後の要求。** 3秒で切った約93,000 tokenのpromptの後の次の要求は、TP=2で2.56秒、TP=3で1.29秒、TP=4で1.63秒で答えました。どれも1回の到着の数で、promptのpassのどこに来るかで大きく動きます。
+- **tool。** ホストのtool-eval-benchは3.1.0で、3.16.0の受け入れは3.0.0だったので、点は3.16.0と並べません。1手番1つのtool callを求める3.11.0の[tool引数ゲート](../SETUP.ja.md#6-tool引数ゲート任意)越しで、Safety GateはTP=2でもTP=3でも合格しました。TP=2はTC-11・TC-39・TC-57・TC-67・TC-68が部分点でTC-62・TC-69を落とし、TP=3はTC-11・TC-39・TC-67・TC-68が部分点でTC-62・TC-69を落としました。ゲートなしではTP=2は同じ93点で、Safety Gateは3.16.0と同じくTC-51で不合格でした：`create_calendar_event` の結果を待たずに、同じ手番で `send_email` を呼びます。その回はTC-11・TC-52・TC-68が部分点で、TC-43とTC-62も落としました。
+- **TP=3の熱。** 上の待ちは、499,254 tokenのpromptで1回（2秒）、1,035,295 tokenのpromptで5回（10秒）でした。そのほか、全検査の起動でrank 0の最も熱いzoneは夜に92.7 °Cでした。昼の3.16.0の起動も92.7 °Cで、6秒と14秒待ちました。
+- **既知の振る舞い。** TP=3では、stop文字列の要求は4,000 tokenの上限まで続き、短いgreedyの返答が自分のhashを持ちます（[検証](validation.ja.md#xsfp4)）。TP=4では、stop文字列の要求は299に届かないまま1,207 tokenで終わります。3.16.0と同じです。
+
 ## 3.16.0
 
 **3.16.0**（2026-11-19、エンジン `2a674b55`、上流1.2.10そのもの、image `glm53-tf3:3.16.0`）。エンジンはこの系列のcommitを持たない上流1.2.10で、TP=2の既定のcheckpointはJammed XSFP4 NZ5です。TP=3とTP=4はXSFP4のままです（[checkpoint](../README.ja.md#checkpoint)）。リリースのimageを、全containerを効率coreに置いて、それ自身の `serve.sh` と `cluster.sh` で起動しました。rankのファイルには、名指した所のほか `CHECKPOINT` も `CONTEXT` も書いていません。TP=2は `tp2-04-05` のexampleの対（参照機の4台のリングのうちの2台）で回しました。3.12.0のTP=2は `tp2-rank*` のexampleの対だったので、この表のTP=2の速さは[3.12.0の表](#3120)と並べません。既定のTP=2のJammed XSFP4 NZ5では、全検査の起動、decode検査のhashと `bench --kinds edit` の返答を同じく返した2回目の起動、`PARALLEL=` を空にした起動、rankのファイルで `TF_GLM_INDEX_CUDA=0` と `TF_GLM_DSEL=0` にした起動（decode検査のtokenは同じ）、同時の要求の起動、promptの点と構造化出力の検査をもう一度回した起動です。TP=2のXSFP4では、rankのファイルにその `CHECKPOINT` の行を足した1回の起動で、decode検査、`bench` のdecode・edit・prefill、199,307 tokenと1,035,295 tokenのprompt、ゲート越しのtool-eval-benchです。TP=2のJammed XSFP4では、その `CHECKPOINT` の行を足した1回の起動で、decode検査、`bench` のdecode・edit・prefill、NLLです。既定のTP=3のXSFP4では、全検査の起動、2回目の起動、1,035,295 tokenのpromptを取り直した起動、ゲート越しのtool-eval-benchの起動です。TP=3のJammed XSFP4では、その `CHECKPOINT` の行を足した1回の起動で、decode検査と `bench` のdecode・edit・prefillです。TP=4のXSFP4では、参照機の4台のリングで、tool-eval-bench以外の全検査の起動、2回目の起動、rankのファイルで `TF_GLM_INDEX_CUDA=0` にした起動（長い3つのpromptの返答のhashは既定と同じ）と、`TF_GLM_DSEL=0` にした起動（199,307 tokenのpromptの返答のhashが既定と同じ）です。decode検査のhashと `bench --kinds edit` の返答は、TP=2とTP=3のXSFP4、両TPのJammed XSFP4で[検証](validation.ja.md)の基準値と同じで、NLLも回した所では同じです。TP=4は3.12.0のものと同じです。Jammed XSFP4 NZ5の値は新しく、[その節](validation.ja.md#jammed-xsfp4-nz5)の基準値になりました。199,307・499,254・1,035,295 tokenのpromptの合言葉は、どのTPでもすべて見つかりました。見張りが止めた起動はありません。TP=2とTP=4では熱で待った起動は無く、ホストの[熱の上限](../../host/README.ja.md#熱で下げる上限)がclockを下げた事もありません。TP=3は昼に回しました：499,254 tokenのpromptが熱で6秒、1,035,295 tokenのpromptが14秒待ち（取り直しでも同じ）、長い方のpromptの途中で、熱の上限がrank 0のホストを2,200 MHzから2,000 MHzに下げました（2回とも）。表のその行のTP=3の2つの数はこの待ちを含みます。夜に取った3.12.0の数には待ちがありません。draftありのdecodeの速さは各checkpointが自分で書いた返答の上の数で、checkpointの間では比べられません。

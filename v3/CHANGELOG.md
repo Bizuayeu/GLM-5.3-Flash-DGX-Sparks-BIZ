@@ -38,7 +38,7 @@ The engine moves onto upstream TensorFold v1.4.6 itself (`f9e247ad`), with no co
 
 ### Documentation
 
-- The README's status, engine, serving defaults and security paragraph are 3.20.0's, with the copies' paragraph on what 3.20.0 measured. [Measured on the release](README.md#measured-on-the-release) is 3.20.0's at TP=2, TP=3 and TP=4, and 3.17.0's to 3.19.0's measured parts are in [measurements](docs/measurements.md).
+- The README's status, engine, serving defaults and security paragraph are 3.20.0's, with the copies' paragraph on what 3.20.0 measured. [Measured on the release](README.md#measured-on-the-release) is 3.20.0's at TP=2, TP=3 and TP=4, and 3.17.0's to 3.19.0's measured parts are in [measurements](docs/measurements.md#3190).
 - [Validation](docs/validation.md)'s tools section is tool-eval-bench 3.3.0's, whose scores are not set beside 3.1.0's (3.2.0 added a rubric version), and its TP=3 and Jammed XSFP4 NZ5 values carry 3.20.0's acceptance.
 - [Configuration](docs/configuration.md) names `TF_CUDA_PEER_RING`, `TF_GLM_KEPT_SLOT`, the copies' new defaults, the gate's note and the refusal of a listener beyond loopback without a key. The [decisions](docs/decisions.md) row of the copies is 3.20.0's, and upstream 1.4.6 is among the releases followed. [Setup](SETUP.md) §4 and §5, the [cheatsheet](docs/cheatsheet.md) and [operations](docs/operations.md) say what the peer-fabric check and the sealed lines ask of a deployment.
 - The commands in the README, setup and operations build and name `glm53-tf3:3.20.0`.

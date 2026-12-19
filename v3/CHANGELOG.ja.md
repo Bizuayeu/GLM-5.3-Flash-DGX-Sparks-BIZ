@@ -40,7 +40,7 @@ TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` の
 
 ### Documentation
 
-- READMEの状況・エンジン・配信の既定・安全の段落は3.20.0のもので、写しの段落は3.20.0が測ったことを書きます。[リリースでの測定値](README.ja.md#リリースでの測定値)はTP=2・TP=3・TP=4の3.20.0のもので、3.17.0から3.19.0の測定値の段は[測定値](docs/measurements.ja.md)へ移しました。
+- READMEの状況・エンジン・配信の既定・安全の段落は3.20.0のもので、写しの段落は3.20.0が測ったことを書きます。[リリースでの測定値](README.ja.md#リリースでの測定値)はTP=2・TP=3・TP=4の3.20.0のもので、3.17.0から3.19.0の測定値の段は[測定値](docs/measurements.ja.md#3190)へ移しました。
 - [検証](docs/validation.ja.md)のtoolの節はtool-eval-bench 3.3.0のもので、その点は3.1.0の点と並べません（3.2.0で採点の版が入りました）。TP=3とJammed XSFP4 NZ5の値は3.20.0の受け入れを書きます。
 - [設定](docs/configuration.ja.md)は `TF_CUDA_PEER_RING`、`TF_GLM_KEPT_SLOT`、写しの新しい既定、ゲートの注、keyの無いloopbackの外のlistenerの断りを名指します。[決定](docs/decisions.ja.md)の写しの行は3.20.0のもので、付いていく上流のリリースに1.4.6が入りました。[手順書](SETUP.ja.md)の§4と§5、[チートシート](docs/cheatsheet.ja.md)、[運用](docs/operations.ja.md)は、peer fabricの確かめと封じた線が配備に求めることを書きます。
 - README・手順書・運用のコマンドは `glm53-tf3:3.20.0` をbuildして名指します。
