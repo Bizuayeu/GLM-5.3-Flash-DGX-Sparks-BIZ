@@ -1,11 +1,11 @@
 {
   "repo": "https://github.com/Bizuayeu/TensorFold.git",
   "branch": "release/3.20.0",
-  "ref": "f9e247adffaaf119114a5f1371bfb7e789ca4d3c",
+  "ref": "beb7f1f4e40e79d7f48c9b83ca36cf10a0d9a082",
   "upstream": {
     "repo": "https://github.com/ashhart/TensorFold.git",
-    "version": "1.4.6",
-    "ref": "f9e247adffaaf119114a5f1371bfb7e789ca4d3c"
+    "version": "1.4.7",
+    "ref": "beb7f1f4e40e79d7f48c9b83ca36cf10a0d9a082"
   },
   "zig": {
     "version": "0.17.0",
