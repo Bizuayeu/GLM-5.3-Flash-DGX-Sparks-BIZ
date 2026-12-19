@@ -26,7 +26,7 @@ TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` の
   - TP=3では、3.20.0の最初のimage（同じエンジンのbinaryで、リリースのファイルは写しoff）で、off・on・on・offの順に、`bench --kinds decode` がoff 79.87に対してon 79.69 tok/s（2回の起動の平均）、`bench --kinds edit` が192.75に対して199.24でした。
   - TP=2では、リリースのimageでon・off・onの順に、`bench --kinds decode` がoffの56.40に対してonで54.80と54.88、約3%遅く（各起動の3回の幅は重なります）、`bench --kinds edit` は143.58に対して149.72と149.19でした。TP=2は `MTP_CONFIDENCE` を切っています。
   - TP=4では、リリースのimageでonを2回、その後offを1回起動し、`bench --kinds decode` が94.54に対して93.72と93.38、`bench --kinds edit` が245.15に対して255.45と251.82でした。3.17.0のエンジンでは、TP=4で写しありの1本のstreamが18.9%遅くなっていました。
-  - TP=3のリリースのimageで、sparkDashのdecodeのbenchmark（温度0.7、thinkingあり、1本400 token）は、写しありで、offの合計の速さの1.081倍と1.052倍（proseとcodeの1本）、1.145倍と1.115倍（JSONの4本と8本）、ほかのcellで0.987〜1.015倍でした。腕ごとに2回の起動を、off・on・on・offの順に回しました。
+  - TP=3のリリースのimageで、sparkDashのdecodeのbenchmark（温度0.7、1本400 token）は、写しありで、offの合計の速さの1.081倍と1.052倍（proseとcodeの1本）、1.145倍と1.115倍（JSONの4本と8本）、ほかのcellで0.987〜1.015倍でした。腕ごとに2回の起動を、off・on・on・offの順に回しました。
 - 全rankのファイルの `TF_GLM_COPIES=0` と `TF_GLM_COPY_SHARE=0` が写しを切ります。2行は一緒に書きます：エンジンは `TF_GLM_COPIES=1` 無しの `TF_GLM_COPY_SHARE=1` を断ります（[設定](docs/configuration.ja.md#rankのファイル)）。リリースのファイルの他の値は3.17.0のままです（[配信の既定](README.ja.md#配信の既定)、[決定](docs/decisions.ja.md#エンジン)）。
 
 ### Image and launch
