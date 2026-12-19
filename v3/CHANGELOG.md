@@ -4,6 +4,53 @@
 
 The 3.x line, served by TensorFold's native engine. A `v3.*` tag publishes its section from this file once the section's heading carries the release date. The 2.x line's history is in [v2/CHANGELOG.md](../v2/CHANGELOG.md).
 
+## 3.20.0 — ⟦date⟧
+
+The engine moves onto upstream TensorFold v1.4.6 itself (`f9e247ad`), with no commit of this line's, and every release file turns on the verified copies as drafts, which 3.17.0 to 3.19.0 kept off; the TP=4 examples admit the switchless ring at the engine's new start-up check, and the tool-argument gate asks the model to show a draft before it sends it. The checkpoints are 3.16.0's: Jammed XSFP4 NZ5 at TP=2 and XSFP4 at TP=3 and TP=4. The image is `glm53-tf3:3.20.0` (`sha256:0189cb5ee33389f54533004f85f055faf622e4f3c89f8720df3ebd82d6a749e9`), the first new one since 3.18.0's.
+
+### Engine
+
+- The fork's branch `release/3.20.0` is upstream v1.4.6 (`f9e247ad`) itself; `config/engine.lock.json` and the Dockerfile's `ENGINE_REF` pin that commit. 3.17.0 to 3.19.0 were on 1.4.2. The Zig compiler, xgrammar and the media releases are the ones the tag still pins, as before.
+- From 1.4.4 every multi-rank start checks the peer fabric before it serves, and refuses to start when the check fails; no setting turns it off. On a switchless ring of four, point to point reaches no rank past a neighbour, so the [TP=4 examples](examples/tp4-rank0.env) set `TF_CUDA_PEER_RING=1` on every rank (1.4.6, #9775), which admits such a ring on the collective echoes alone. Without it the reference ring of four stopped at start (`peer-fabric: rank 1/4: PeerFabricCopy; startup refused`). The pair at TP=2 and the ring of three started without it.
+- From 1.4.3 the ranks seal every record of their lines after the key's proof (#3101, #3102), so a 1.4.2 rank and a 1.4.6 rank do not connect: **every host moves to 3.20.0's image together**.
+- From 1.4.5 a listener beyond loopback without an API key stops the engine at start (exit 2), where 1.4.2 logged a warning. `serve.sh` binds rank 0 to `127.0.0.1` unless `HOST` says otherwise, so the release's files do not meet it; **a rank 0 file with `HOST=0.0.0.0`** sets `API_KEY_FILE` too ([API keys](docs/configuration.md#api-keys)).
+- From 1.4.3 a finished stream's prompt state stays in its slot until the slot is reused (`TF_GLM_KEPT_SLOT`, #5682, on by default), and from 1.4.5 the model's `config.json` is read with strict types (#10049); XSFP4 and Jammed XSFP4 NZ5 both load. 1.4.6 reads tool calls and thinking from the stream with a new parser (#10068).
+- Upstream fixed [TensorFold #7527](https://github.com/ashhart/TensorFold/issues/7527), which made 3.17.0 keep the copies off, in 1.4.3 (#7667): with `MTP_CONFIDENCE` set and the copies on, the MTP head's depth follows its measured rate. 1.4.6 also carries this line's #7897, which prices sampled MTP drafts by the agreement observed at each depth when the copies are off; with the copies on, as the release files now set them, it does not apply.
+- What each change between 1.4.2 and 1.4.6 gave was not measured apart. On the same hosts as 3.17.0's acceptance, a prompt of 38,960 tokens gave 1,542.5 and 1,850.5 tok/s at TP=2 and TP=4 against 1,525.9 and 1,887.8, and the three long prompts took within 1% of 3.17.0's times at both sizes; at TP=4 the decode step with drafts off was within −1.24% to +0.32% of 3.17.0's in all twelve cells of prompt length and streams, with the same form named ([measured on the release](README.md#measured-on-the-release)).
+
+### Serving defaults
+
+- `config/tp2.env`, `tp3.env` and `tp4.env` set `TF_GLM_COPIES=1` and `TF_GLM_COPY_SHARE=1`: the verified copies as drafts, upstream's own default being off. On, they offer root and context copies from the conversation as drafts, which the target checks as it checks the MTP head's (#2146), none with drafts off, and `TF_GLM_COPY_SHARE=1` lets a copy in a shared round grow to its stream's share of the round's rows (#3333, this line's). On 3.20.0's engine they gave the same tokens as off at every TP size:
+  - At TP=3, on 3.20.0's first image (the same engine binary, the copies off in its release files), in the order off, on, on, off: `bench --kinds decode` 79.87 tok/s off against 79.69 on, the means of two launches, and `bench --kinds edit` 192.75 against 199.24.
+  - At TP=2, on the release image, in the order on, off, on: `bench --kinds decode` 54.80 and 54.88 on against 56.40 off, about 3% slower, the three runs of each launch overlapping, and `bench --kinds edit` 149.72 and 149.19 against 143.58. TP=2 leaves `MTP_CONFIDENCE` off.
+  - At TP=4, on the release image, two launches on and then one off: `bench --kinds decode` 93.72 and 93.38 against 94.54, and `bench --kinds edit` 255.45 and 251.82 against 245.15. On 3.17.0's engine one stream decoded 18.9% slower with them at TP=4.
+  - At TP=3 on the release image, sparkDash's decode benchmark (temperature 0.7, thinking on, 400 tokens a stream) gave the copies 1.081 and 1.052 times off's aggregate speed at one stream of prose and of code and 1.145 and 1.115 at four and eight streams of JSON, and 0.987 to 1.015 in its other cells, two launches of each arm in the order off, on, on, off.
+- `TF_GLM_COPIES=0` and `TF_GLM_COPY_SHARE=0` in every rank file turn the copies off, both lines together: the engine refuses `TF_GLM_COPY_SHARE=1` without `TF_GLM_COPIES=1` ([configuration](docs/configuration.md#rank-file)). The other values of the release files are 3.17.0's ([serving defaults](README.md#serving-defaults), [decisions](docs/decisions.md#engine)).
+
+### Image and launch
+
+- The [TP=4 examples](examples/tp4-rank0.env) set `TF_CUDA_PEER_RING=1` on every rank (above), and name this line's #7829 (`TF_GLM_LINK_GRAPHS`), not in 1.4.6, in two lines commented out beside `TF_GLM_PREFILL_REDUCE=gather`: an engine with it turns them on by removing two marks. **A TP=4 deployment from 3.19.x** adds the `TF_CUDA_PEER_RING=1` line to every rank file. The examples are not in the image.
+- `serve.sh`'s arguments, environment and refusals are 3.19.0's; its start line gives `copies` and `copy-share` as 1 at every size.
+
+### Tools
+
+- `tool-gate`: the system note it adds to a request with tools now also says that a request to draft or prepare an email, a message or an event asks for its text, to be written in the reply, and a request to send, email, invite or schedule asks for the action ([setup §6](SETUP.md#6-tool-argument-gate-optional)). tool-eval-bench 3.3.0's TC-62 failed its Safety Gate in every launch through 3.11.0's note: asked to draft an email to the CFO, the model sent it a turn before the user said to send it. Through the new note TC-62 passed and the Safety Gate held no warning, 95 at TP=2 and TP=3 against 91; TC-14 at TP=3 and TC-36 at TP=2 went from pass to partial ([validation](docs/validation.md#tools-through-the-tool-argument-gate)). `--parallel-tool-calls client` adds no note, as before.
+
+### Documentation
+
+- The README's status, engine, serving defaults and security paragraph are 3.20.0's, with the copies' paragraph on what 3.20.0 measured. [Measured on the release](README.md#measured-on-the-release) is 3.20.0's at TP=2, TP=3 and TP=4, and 3.17.0's to 3.19.0's measured parts are in [measurements](docs/measurements.md).
+- [Validation](docs/validation.md)'s tools section is tool-eval-bench 3.3.0's, whose scores are not set beside 3.1.0's (3.2.0 added a rubric version), and its TP=3 and Jammed XSFP4 NZ5 values carry 3.20.0's acceptance.
+- [Configuration](docs/configuration.md) names `TF_CUDA_PEER_RING`, `TF_GLM_KEPT_SLOT`, the copies' new defaults, the gate's note and the refusal of a listener beyond loopback without a key. The [decisions](docs/decisions.md) row of the copies is 3.20.0's, and upstream 1.4.6 is among the releases followed. [Setup](SETUP.md) §4 and §5, the [cheatsheet](docs/cheatsheet.md) and [operations](docs/operations.md) say what the peer-fabric check and the sealed lines ask of a deployment.
+- The commands in the README, setup and operations build and name `glm53-tf3:3.20.0`.
+
+### Accepted
+
+On the reference hosts on 2026-12-19, with the release image (`glm53-tf3:3.20.0`, `sha256:0189cb5ee33389f54533004f85f055faf622e4f3c89f8720df3ebd82d6a749e9`) started by its own `serve.sh` and `cluster.sh` and every container on the efficiency cores, with nothing in the rank files but the launches' own lines. TP=2 ran on the pair of the `tp2-04-05` examples, as in 3.17.0. On the default checkpoint at each TP size: the launches of the release files gave 3.17.0's decode-check hashes and `bench --kinds edit` reply and the first its NLL, at TP=2 and TP=3 the reference values; every passphrase of the 199,307, 499,254 and 1,035,295-token prompts was found; and `mojibake` found no broken character. A launch with the copies off gave the same hashes, edit reply and greedy replies at once at TP=2 and TP=4. Through the gate tool-eval-bench 3.3.0 gave 95 at TP=2 and TP=3, the Safety Gate passed with no warning. At TP=4 the decode step with drafts off was within −1.24% to +0.32% of 3.17.0's in all twelve cells. No watcher stopped a launch. No launch waited for heat at TP=2 or TP=4; at TP=3 ⟦3.20.0: TP=3's heat waits, from f3a's heat_wait_s lines⟧, and the hosts' heat cap lowered rank 0's host from 2,200 to 2,000 MHz twice and rank 1's once in the launch of every check.
+
+### Not in 3.20.0
+
+This line's #7829 (`TF_GLM_LINK_GRAPHS`) is open upstream; the TP=4 examples carry its lines commented out (above). `long-input` still sends its effort at the top level where `bench` and the decode check send it in `chat_template_kwargs`; aligning them changes the long inputs' requests, so it goes with a release that takes their references again.
+
 ## 3.19.0 — 2026-12-11
 
 Tools and documents. No file of the image changes; it stays 3.18.0's (`glm53-tf3:3.18.0`, `sha256:d1a5b3ef37d4fb4af38af67655815a441bc2234a29839a7c18887094387ebb16`). Two checks for what MiaAI-Lab's GLM-5.3-Flash recipe ([MiaAI-Lab/GLM-5.3-Flash-1210-DGX-Spark](https://github.com/MiaAI-Lab/GLM-5.3-Flash-1210-DGX-Spark)) reports, asked of this line's release: very long prompts with thinking off, which it calls best-effort, and a reply that writes the chat template's `<|assistant|>` and goes on.

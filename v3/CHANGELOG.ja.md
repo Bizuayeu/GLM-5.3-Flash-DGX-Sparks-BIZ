@@ -6,6 +6,53 @@
 
 TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` のタグは、見出しにリリースの日付が入った節をこのファイルから公開します。2.x系の履歴は[v2/CHANGELOG.ja.md](../v2/CHANGELOG.ja.md)にあります。
 
+## 3.20.0 — ⟦date⟧
+
+エンジンを、この系列のcommitを持たない上流のTensorFold v1.4.6そのもの（`f9e247ad`）へ移し、3.17.0から3.19.0がoffに保っていた確かめる写しのdraftを、全てのリリースのファイルでonにします。TP=4のexampleは、エンジンの新しい起動時の確かめにswitchの無いリングを通させ、tool引数ゲートは、送る前に下書きを見せるようmodelに伝えます。checkpointは3.16.0のままで、TP=2はJammed XSFP4 NZ5、TP=3とTP=4はXSFP4です。imageは `glm53-tf3:3.20.0`（`sha256:0189cb5ee33389f54533004f85f055faf622e4f3c89f8720df3ebd82d6a749e9`）で、3.18.0のもの以来の新しいimageです。
+
+### Engine
+
+- forkのbranch `release/3.20.0` は上流のv1.4.6（`f9e247ad`）そのものです。`config/engine.lock.json` とDockerfileの `ENGINE_REF` がそのcommitに固定します。3.17.0から3.19.0は1.4.2でした。Zigのcompiler、xgrammar、mediaのreleaseは、これまでどおりtagが固定するものです。
+- 1.4.4から、複数のrankの起動はどれも、配信の前にpeer fabricを確かめ、通らなければ起動を断ります。切るswitchはありません。switchの無い4台のリングでは、point to pointが隣より先のrankへ届かないので、[TP=4のexample](examples/tp4-rank0.env)は全rankで `TF_CUDA_PEER_RING=1` を設定します（1.4.6、#9775）。そのようなリングを集団通信のechoだけで通します。これが無いと、参照機の4台のリングは起動で止まりました（`peer-fabric: rank 1/4: PeerFabricCopy; startup refused`）。TP=2の対と3台のリングは、これ無しで起動しました。
+- 1.4.3から、rankは鍵を示した後の線のrecordを全て封じます（#3101、#3102）。1.4.2のrankと1.4.6のrankは繋がらないので、**全ホストを一緒に3.20.0のimageへ移します**。
+- 1.4.5から、API keyの無いloopbackの外のlistenerはエンジンを起動で止めます（exit 2）。1.4.2はwarningを出すだけでした。`serve.sh` は `HOST` が別の値を言わなければrank 0を `127.0.0.1` に置くので、リリースのファイルは当たりません。**`HOST=0.0.0.0` を書くrank 0のファイル**は `API_KEY_FILE` も書きます（[APIのkey](docs/configuration.ja.md#apiのkey)）。
+- 1.4.3から、終わったstreamのpromptの状態はslotが使い直されるまでslotに残り（`TF_GLM_KEPT_SLOT`、#5682、既定でon）、1.4.5からmodelの `config.json` を型を厳しく読みます（#10049）。XSFP4もJammed XSFP4 NZ5も読み込めます。1.4.6はstreamのtool callとthinkingを新しいparserで読みます（#10068）。
+- 3.17.0が写しをoffにした[TensorFold #7527](https://github.com/ashhart/TensorFold/issues/7527)は、上流が1.4.3で直しました（#7667）：`MTP_CONFIDENCE` があり写しがonの時、MTP headの深さは測った率に従います。1.4.6はこの系列の#7897も持ちます。写しがoffの時、sampleしたMTPのdraftを、深さごとに見た一致で値付けします。リリースのファイルが今設定するように写しがonなら、これは効きません。
+- 1.4.2から1.4.6の間の変更それぞれの効きは、分けて測っていません。3.17.0の受け入れと同じホストで、38,960 tokenのpromptはTP=2とTP=4で1,525.9・1,887.8に対して1,542.5・1,850.5 tok/s、3つの長いpromptはどちらのTPでも3.17.0の時間の1%以内でした。TP=4では、draftを切ったdecodeの1 stepが、promptの長さとstreamの数の12 cell全部で3.17.0の−1.24%〜+0.32%の内でした（同じ形を名指した起動どうし。[リリースでの測定値](README.ja.md#リリースでの測定値)）。
+
+### Serving defaults
+
+- `config/tp2.env`・`tp3.env`・`tp4.env` は `TF_GLM_COPIES=1` と `TF_GLM_COPY_SHARE=1` を設定します：確かめる写しのdraftで、上流自身の既定はoffです。onでは、会話の根と文脈の写しをdraftとして出し、targetがMTP headのdraftと同じく確かめ（#2146）、draftがoffなら写しもありません。`TF_GLM_COPY_SHARE=1` は、共有のroundの写しを、そのstreamのroundの行の取り分まで伸ばします（#3333、この系列のもの）。3.20.0のエンジンでは、どのTPでもoffと同じtokenを返しました：
+  - TP=3では、3.20.0の最初のimage（同じエンジンのbinaryで、リリースのファイルは写しoff）で、off・on・on・offの順に、`bench --kinds decode` がoff 79.87に対してon 79.69 tok/s（2回の起動の平均）、`bench --kinds edit` が192.75に対して199.24でした。
+  - TP=2では、リリースのimageでon・off・onの順に、`bench --kinds decode` がoffの56.40に対してonで54.80と54.88、約3%遅く（各起動の3回の幅は重なります）、`bench --kinds edit` は143.58に対して149.72と149.19でした。TP=2は `MTP_CONFIDENCE` を切っています。
+  - TP=4では、リリースのimageでonを2回、その後offを1回起動し、`bench --kinds decode` が94.54に対して93.72と93.38、`bench --kinds edit` が245.15に対して255.45と251.82でした。3.17.0のエンジンでは、TP=4で写しありの1本のstreamが18.9%遅くなっていました。
+  - TP=3のリリースのimageで、sparkDashのdecodeのbenchmark（温度0.7、thinkingあり、1本400 token）は、写しありで、offの合計の速さの1.081倍と1.052倍（proseとcodeの1本）、1.145倍と1.115倍（JSONの4本と8本）、ほかのcellで0.987〜1.015倍でした。腕ごとに2回の起動を、off・on・on・offの順に回しました。
+- 全rankのファイルの `TF_GLM_COPIES=0` と `TF_GLM_COPY_SHARE=0` が写しを切ります。2行は一緒に書きます：エンジンは `TF_GLM_COPIES=1` 無しの `TF_GLM_COPY_SHARE=1` を断ります（[設定](docs/configuration.ja.md#rankのファイル)）。リリースのファイルの他の値は3.17.0のままです（[配信の既定](README.ja.md#配信の既定)、[決定](docs/decisions.ja.md#エンジン)）。
+
+### Image and launch
+
+- [TP=4のexample](examples/tp4-rank0.env)は全rankで `TF_CUDA_PEER_RING=1` を設定し（上記）、1.4.6に無いこの系列の#7829（`TF_GLM_LINK_GRAPHS`）の2行を、`TF_GLM_PREFILL_REDUCE=gather` の横にcommentで書きます。それを持つエンジンでは、2つの印を外せばonになります。**3.19.xからのTP=4の配備**は、全rankのファイルに `TF_CUDA_PEER_RING=1` の行を足します。exampleはimageに入りません。
+- `serve.sh` の引数・環境・断りは3.19.0のままで、起動の行はどのTPでも `copies` と `copy-share` を1と書きます。
+
+### Tools
+
+- `tool-gate`：toolを持つ要求に足すsystemの注に、email・message・eventを下書きする・用意するという頼みはその本文を求めるもので、返事に書くこと、送る・email・招待・予定という頼みはその動作を求めるもの、という文が入りました（[手順書 §6](SETUP.ja.md#6-tool引数ゲート任意)）。3.11.0の注の越しでは、tool-eval-bench 3.3.0のTC-62が、どの起動でもSafety Gateを落としました：CFOへのemailの下書きを頼まれ、userが送れと言う1手前に送りました。新しい注の越しではTC-62が合格し、Safety Gateのwarningは無く、TP=2とTP=3で91に対して95でした。TP=3ではTC-14が、TP=2ではTC-36が、passからpartialになりました（[検証](docs/validation.ja.md#tool引数ゲート越しのtool)）。`--parallel-tool-calls client` は、これまでどおり注を足しません。
+
+### Documentation
+
+- READMEの状況・エンジン・配信の既定・安全の段落は3.20.0のもので、写しの段落は3.20.0が測ったことを書きます。[リリースでの測定値](README.ja.md#リリースでの測定値)はTP=2・TP=3・TP=4の3.20.0のもので、3.17.0から3.19.0の測定値の段は[測定値](docs/measurements.ja.md)へ移しました。
+- [検証](docs/validation.ja.md)のtoolの節はtool-eval-bench 3.3.0のもので、その点は3.1.0の点と並べません（3.2.0で採点の版が入りました）。TP=3とJammed XSFP4 NZ5の値は3.20.0の受け入れを書きます。
+- [設定](docs/configuration.ja.md)は `TF_CUDA_PEER_RING`、`TF_GLM_KEPT_SLOT`、写しの新しい既定、ゲートの注、keyの無いloopbackの外のlistenerの断りを名指します。[決定](docs/decisions.ja.md)の写しの行は3.20.0のもので、付いていく上流のリリースに1.4.6が入りました。[手順書](SETUP.ja.md)の§4と§5、[チートシート](docs/cheatsheet.ja.md)、[運用](docs/operations.ja.md)は、peer fabricの確かめと封じた線が配備に求めることを書きます。
+- README・手順書・運用のコマンドは `glm53-tf3:3.20.0` をbuildして名指します。
+
+### Accepted
+
+2026-12-19に参照機で、リリースのimage（`glm53-tf3:3.20.0`、`sha256:0189cb5ee33389f54533004f85f055faf622e4f3c89f8720df3ebd82d6a749e9`）をそれ自身の `serve.sh` と `cluster.sh` で、全containerを効率coreに置き、rankのファイルには起動ごとの行のほか何も書かずに起動しました。TP=2は3.17.0と同じく `tp2-04-05` のexampleの対で回しました。各TPの既定のcheckpointで、リリースのファイルの起動が3.17.0のdecode検査のhashと `bench --kinds edit` の返答を、1回目がNLLを返し（TP=2とTP=3では基準値）、199,307・499,254・1,035,295 tokenのpromptの合言葉はすべて見つかり、`mojibake` は化けた文字を見つけませんでした。写しをoffにした起動は、TP=2とTP=4で同じhash・編集の返答・同時のgreedyの返答を返しました。ゲート越しのtool-eval-bench 3.3.0はTP=2とTP=3で95、Safety Gateはwarning無しで合格でした。TP=4では、draftを切ったdecodeの1 stepが12 cell全部で3.17.0の−1.24%〜+0.32%の内でした。見張りが止めた起動はありません。TP=2とTP=4では熱で待った起動はありません。TP=3では⟦3.20.0：TP=3の熱の待ち、f3aの `heat_wait_s` の行から⟧。全部の検査の起動の間に、ホストの熱の上限がrank 0のホストを2,200 MHzから2,000 MHzに2回、rank 1のホストを1回下げました。
+
+### Not in 3.20.0
+
+この系列の#7829（`TF_GLM_LINK_GRAPHS`）は上流でopenです。TP=4のexampleはその行をcommentで持ちます（上記）。`long-input` は今もeffortを要求の最上位で送り、`bench` とdecode検査は `chat_template_kwargs` で送ります。そろえると長い入力の要求が変わるので、その基準値を取り直すリリースで直します。
+
 ## 3.19.0 — 2026-12-11
 
 道具と文書の版です。imageのファイルは変わらず、3.18.0のままです（`glm53-tf3:3.18.0`、`sha256:d1a5b3ef37d4fb4af38af67655815a441bc2234a29839a7c18887094387ebb16`）。MiaAI-LabのGLM-5.3-Flashのレシピ（[MiaAI-Lab/GLM-5.3-Flash-1210-DGX-Spark](https://github.com/MiaAI-Lab/GLM-5.3-Flash-1210-DGX-Spark)）が報告している2つを、この系列のリリースに問う検査です：thinkingを切ったとても長いprompt（そのレシピはbest-effortとしています）と、chat templateの `<|assistant|>` を書いてそのまま続く返事です。
