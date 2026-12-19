@@ -73,7 +73,7 @@ TP=2とTP=4では大きいrankから起動し、rank 0を最後にします。TP
 - `[serve.sh]`：TP、rank、`MASTER`、窓（`context`：1048576）、`parallel`（TP=2で4、TP=3とTP=4で8、空の `PARALLEL=` なら `auto`）、リリースの他の設定（`kept`・`prefill-share`・`solo`・`mtp-confidence`・`reserve`、offの物は `unset`。`wire` はTP=3で1、他のTPで0）、`vision`（1、`VISION=0` なら0）、`index-nan`（どのTPでも1）、`copies`・`copy-share`（どのTPでも1）、rankの鍵のファイル（`rank-key`）、熱の帯、imageのエンジンのcommit、`TF_GLM_MM`（rankのファイルが書かなければ `unset`）、配信するcheckpointのfolder（`checkpoint`）
 - rank 0のloadの行 `[tensorfold] CUDA sm_121 …`：modelのGiB、同時のstream（TP=2で `4 streams at once`、TP=3とTP=4で `8 streams at once`）、それらとエンジン自身のsequenceが取るKVのpage（`taking N pages of 512 rows`）、残りのGiB、`the prompt cache over the pool's pages`
 - 各rankのNCCLの行（`via NET/IB`、rankのファイルの `NCCL_DEBUG` の行で起動時に一度だけ出る）：全接続が `NET/IB` で、socketは無い
-- 各rankの `peer-fabric:` の行（上流1.4.4から）：rankが通した確かめごとに `verified` で終わる行が1つで、3.20.0の受け入れではTP=2で2つ（対のRoCEの道とNCCL）、TP=4で1つでした。確かめを通らないrankは `startup refused` を書き、起動は失敗します（[運用](docs/operations.ja.md#起動の結果)）
+- 各rankの `peer-fabric:` の行（上流1.4.4から）：rankが通した確かめごとに `verified` で終わる行が1つで、3.20.0の受け入れではTP=2で2つ（対のRoCEの道とNCCL）、TP=4で1つでした。確かめを通らないrankは `error: peer-fabric: …; aborting` を書き、起動は失敗します（[運用](docs/operations.ja.md#起動の結果)）
 - `serving` の行：modelの名前（rankのファイルで `MODEL_NAME` を設定しなければ `glm-tf`）、`HOST` と `PORT` を設定しなければ `127.0.0.1:8095`、窓
 
 rank 0がloopbackでOpenAI互換のAPIを配信します。rank 0の `serving` の行が、起動にかかった秒を出します（`loaded in …`）。新しいcontainerの最初の起動はcheckpoint全体を読んでdigestも取り（rank 0のlogの `checkpoint digest:` の行で、cacheされたfileは0）、同じcontainerの次からの起動はdigestをcacheから読むので短くなります。リリースの起動の秒は[リリースでの測定値](README.ja.md#リリースでの測定値)にあります。`cluster.sh` はrank 0の `serving` の行の数秒後にREADYを出します。

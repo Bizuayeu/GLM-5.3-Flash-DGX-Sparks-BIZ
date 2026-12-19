@@ -32,7 +32,7 @@ TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` の
 ### Image and launch
 
 - [TP=4のexample](examples/tp4-rank0.env)は全rankで `TF_CUDA_PEER_RING=1` を設定し（上記）、1.4.6に無いこの系列の#7829（`TF_GLM_LINK_GRAPHS`）の2行を、`TF_GLM_PREFILL_REDUCE=gather` の横にcommentで書きます。それを持つエンジンでは、2つの印を外せばonになります。**3.19.xからのTP=4の配備**は、全rankのファイルに `TF_CUDA_PEER_RING=1` の行を足します。exampleはimageに入りません。
-- `serve.sh` の引数・環境・断りは3.19.0のままで、起動の行はどのTPでも `copies` と `copy-share` を1と書きます。
+- `serve.sh` のcodeは3.19.0のままで、リリースのファイルのcommentでない行で違うのは写しの2行だけです。それでエンジンの環境と `serve.sh` の起動の行は、どのTPでも `copies` と `copy-share` を1で持ちます。
 
 ### Tools
 

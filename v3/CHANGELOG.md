@@ -30,7 +30,7 @@ The engine moves onto upstream TensorFold v1.4.6 itself (`f9e247ad`), with no co
 ### Image and launch
 
 - The [TP=4 examples](examples/tp4-rank0.env) set `TF_CUDA_PEER_RING=1` on every rank (above), and name this line's #7829 (`TF_GLM_LINK_GRAPHS`), not in 1.4.6, in two lines commented out beside `TF_GLM_PREFILL_REDUCE=gather`: an engine with it turns them on by removing two marks. **A TP=4 deployment from 3.19.x** adds the `TF_CUDA_PEER_RING=1` line to every rank file. The examples are not in the image.
-- `serve.sh`'s arguments, environment and refusals are 3.19.0's; its start line gives `copies` and `copy-share` as 1 at every size.
+- `serve.sh`'s code is 3.19.0's, and of the release files' lines other than comments only the two copies lines differ, so the engine's environment and `serve.sh`'s start line carry `copies` and `copy-share` at 1 at every size.
 
 ### Tools
 
