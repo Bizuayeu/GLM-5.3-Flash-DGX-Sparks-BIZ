@@ -18,7 +18,7 @@ TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` の
 - 1.4.5から、API keyの無いloopbackの外のlistenerはエンジンを起動で止めます（exit 2）。1.4.2はwarningを出すだけでした。`serve.sh` は `HOST` が別の値を言わなければrank 0を `127.0.0.1` に置くので、リリースのファイルは当たりません。**`HOST=0.0.0.0` を書くrank 0のファイル**は `API_KEY_FILE` も書きます（[APIのkey](docs/configuration.ja.md#apiのkey)）。
 - 1.4.3から、終わったstreamのpromptの状態はslotが使い直されるまでslotに残り（`TF_GLM_KEPT_SLOT`、#5682、既定でon）、1.4.5からmodelの `config.json` を型を厳しく読みます（#10049）。XSFP4もJammed XSFP4 NZ5も読み込めます。1.4.6はstreamのtool callとthinkingを新しいparserで読みます（#10068）。
 - 3.17.0が写しをoffにした[TensorFold #7527](https://github.com/ashhart/TensorFold/issues/7527)は、上流が1.4.3で直しました（#7667）：`MTP_CONFIDENCE` があり写しがonの時、MTP headの深さは測った率に従います。1.4.6はこの系列の#7897も持ちます。写しがoffの時、sampleしたMTPのdraftを、深さごとに見た一致で値付けします。リリースのファイルが今設定するように写しがonなら、これは効きません。
-- 1.4.2から1.4.6の間の変更それぞれの効きは、分けて測っていません。3.17.0の受け入れと同じホストで、38,960 tokenのpromptはTP=2とTP=4で1,525.9・1,887.8に対して1,542.5・1,850.5 tok/s、3つの長いpromptはどちらのTPでも3.17.0の時間の1%以内でした。TP=4では、draftを切ったdecodeの1 stepが、promptの長さとstreamの数の12 cell全部で3.17.0の−1.24%〜+0.32%の内でした（同じ形を名指した起動どうし。[リリースでの測定値](README.ja.md#リリースでの測定値)）。
+- 1.4.2から1.4.6の間の変更それぞれの効きは、分けて測っていません。3.17.0の受け入れと同じホストで、38,960 tokenのpromptはTP=2とTP=4で1,525.9・1,887.8に対して1,542.5・1,850.5 tok/s、3つの長いpromptはどちらのTPでも3.17.0の時間の1%以内でした。3.17.0が夜に回したTP=3を昼に回すと、2,014.8に対して1,888.2、長いpromptは4.6〜7.5%長く、熱の待ちは2秒と10秒に対して2秒と12秒でした。TP=4では、draftを切ったdecodeの1 stepが、promptの長さとstreamの数の12 cell全部で3.17.0の−1.24%〜+0.32%の内でした（同じ形を名指した起動どうし。[リリースでの測定値](README.ja.md#リリースでの測定値)）。
 
 ### Serving defaults
 
@@ -47,7 +47,7 @@ TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` の
 
 ### Accepted
 
-2026-12-19に参照機で、リリースのimage（`glm53-tf3:3.20.0`、`sha256:0189cb5ee33389f54533004f85f055faf622e4f3c89f8720df3ebd82d6a749e9`）をそれ自身の `serve.sh` と `cluster.sh` で、全containerを効率coreに置き、rankのファイルには起動ごとの行のほか何も書かずに起動しました。TP=2は3.17.0と同じく `tp2-04-05` のexampleの対で回しました。各TPの既定のcheckpointで、リリースのファイルの起動が3.17.0のdecode検査のhashと `bench --kinds edit` の返答を、1回目がNLLを返し（TP=2とTP=3では基準値）、199,307・499,254・1,035,295 tokenのpromptの合言葉はすべて見つかり、`mojibake` は化けた文字を見つけませんでした。写しをoffにした起動は、TP=2とTP=4で同じhash・編集の返答・同時のgreedyの返答を返しました。ゲート越しのtool-eval-bench 3.3.0はTP=2とTP=3で95、Safety Gateはwarning無しで合格でした。TP=4では、draftを切ったdecodeの1 stepが12 cell全部で3.17.0の−1.24%〜+0.32%の内でした。見張りが止めた起動はありません。TP=2とTP=4では熱で待った起動はありません。TP=3では⟦3.20.0：TP=3の熱の待ち、f3aの `heat_wait_s` の行から⟧。全部の検査の起動の間に、ホストの熱の上限がrank 0のホストを2,200 MHzから2,000 MHzに2回、rank 1のホストを1回下げました。
+2026-12-19に参照機で、リリースのimage（`glm53-tf3:3.20.0`、`sha256:0189cb5ee33389f54533004f85f055faf622e4f3c89f8720df3ebd82d6a749e9`）をそれ自身の `serve.sh` と `cluster.sh` で、全containerを効率coreに置き、rankのファイルには起動ごとの行のほか何も書かずに起動しました。TP=2は3.17.0と同じく `tp2-04-05` のexampleの対で回しました。各TPの既定のcheckpointで、リリースのファイルの起動が3.17.0のdecode検査のhashと `bench --kinds edit` の返答を、1回目がNLLを返し（TP=2とTP=3では基準値）、199,307・499,254・1,035,295 tokenのpromptの合言葉はすべて見つかり、`mojibake` は化けた文字を見つけませんでした。写しをoffにした起動は、TP=2とTP=4で同じhash・編集の返答・同時のgreedyの返答を返しました。ゲート越しのtool-eval-bench 3.3.0はTP=2とTP=3で95、Safety Gateはwarning無しで合格でした。TP=4では、draftを切ったdecodeの1 stepが12 cell全部で3.17.0の−1.24%〜+0.32%の内でした。見張りが止めた起動はありません。TP=2とTP=4では熱で待った起動はありません。昼に回したTP=3では、499,254 tokenと1,035,295 tokenのpromptが熱で2秒と12秒待ち、ホストの熱の上限が、長い方の途中と、thinkingを切った同じpromptの途中でrank 0のホストを、1回rank 1のホストを、2,200 MHzから2,000 MHzに下げました。
 
 ### Not in 3.20.0
 
