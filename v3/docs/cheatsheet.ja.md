@@ -23,7 +23,7 @@ v3/scripts/cluster.sh state/cluster.env start ring
 
 ## switchの無い4台のリングでTP=4
 
-3.12.0から試験的に：4台を対角に線の無いリングにつなぎ、各台にリンクの上で経路を引いた `/32` のアドレスを置きます。配信の値はTP=3の値でwireを切ったもので、4台では詰めていません（[配信の既定](../README.ja.md#配信の既定)）。各rankのファイルは、リングのNCCLの行、そのrankのgraph、`TF_GLM_PREFILL_REDUCE=gather` を名指します（[NCCL](configuration.ja.md#nccl)）：
+3.12.0から試験的に：4台を対角に線の無いリングにつなぎ、各台にリンクの上で経路を引いた `/32` のアドレスを置きます。配信の値はTP=3の値でwireを切ったもので、4台では詰めていません（[配信の既定](../README.ja.md#配信の既定)）。各rankのファイルは、リングのNCCLの行、そのrankのgraph、`TF_GLM_PREFILL_REDUCE=gather` を名指し（[NCCL](configuration.ja.md#nccl)）、3.20.0からは、switchの無いリングでエンジンの起動時のpeer fabricの確かめが要る `TF_CUDA_PEER_RING=1` も名指します（上流1.4.6）：
 
 ```sh
 cp v3/examples/tp4-rank0.graph.xml ~/glm53-tf3/graph.xml   # on each host, its rank's graph beside its rank file
@@ -40,7 +40,7 @@ v3/scripts/cluster.sh state/cluster.tp2-06-07.env start pair-b
 
 ## TP=2のFP8のlatent cache
 
-エンジンの選べるFP8のlatent cacheは、GiBあたり約2倍の窓を持ちます。受け入れの既定の外で、上流はその確かめを保留としています（[制限](../README.ja.md#制限)）。上流1.4.2からは、両方のrankのファイルに `TF_KV_PAGES=on` を書くとpoolのpageに載り、リリースのstreamと保持する状態のままで動きます：3.17.0の受け入れのJammed XSFP4 NZ5では、poolに1,048,576 tokenの窓2本分のpageが入り、199,307 tokenのpromptが8.6%長くかかり、decode検査のtokenはBF16のものと違いました（[リリースでの測定値](../README.ja.md#リリースでの測定値)）。その行が無い（`TF_KV_PAGES` が無いか `auto`）と、streamごとに窓を持つので、1本のstreamでshareなし、両方のrankのファイルに `PARALLEL=1` と空の `TF_KV_SHARE=` にします：この形でTP=2でXSFP4を一度試し、1本のstreamが1,048,576 tokenの窓に収まり、prefillは約5%長くかかりました。pageの形では、両方のrankのファイルに：
+エンジンの選べるFP8のlatent cacheは、GiBあたり約2倍の窓を持ちます。受け入れの既定の外で、上流はその確かめを保留としています（[制限](../README.ja.md#制限)）。上流1.4.2からは、両方のrankのファイルに `TF_KV_PAGES=on` を書くとpoolのpageに載り、リリースのstreamと保持する状態のままで動きます：3.20.0の受け入れのJammed XSFP4 NZ5では、poolに1,048,576 tokenの窓2本分のpageが入り、199,307 tokenのpromptが7.6%（3.17.0では8.6%）長くかかり、decode検査のtokenはBF16のものと違いました（[リリースでの測定値](../README.ja.md#リリースでの測定値)）。その行が無い（`TF_KV_PAGES` が無いか `auto`）と、streamごとに窓を持つので、1本のstreamでshareなし、両方のrankのファイルに `PARALLEL=1` と空の `TF_KV_SHARE=` にします：この形でTP=2でXSFP4を一度試し、1本のstreamが1,048,576 tokenの窓に収まり、prefillは約5%長くかかりました。pageの形では、両方のrankのファイルに：
 
 ```sh
 TF_KV_PAGES=on
@@ -54,7 +54,7 @@ v3/scripts/cluster.sh state/cluster.env start fp8 --kv-cache fp8
 
 ## 同時の要求を減らす、増やす
 
-リリースは同時にTP=2で4本、TP=3とTP=4で8本の要求を配信します。空の `PARALLEL=` はエンジンに収まるだけを取らせ、受け入れはこれも走らせました（3.17.0ではTP=2で28本で、保持する状態の場所は残らなかった）。他の数は受け入れの外で、`TF_KV_SHARE` は1 streamあたり4 state以上にします（[設定](configuration.ja.md#rankのファイル)）：
+リリースは同時にTP=2で4本、TP=3とTP=4で8本の要求を配信します。空の `PARALLEL=` はエンジンに収まるだけを取らせ、受け入れはこれも走らせました（3.17.0と3.20.0ではTP=2で28本で、保持する状態の場所は残らなかった）。他の数は受け入れの外で、`TF_KV_SHARE` は1 streamあたり4 state以上にします（[設定](configuration.ja.md#rankのファイル)）：
 
 ```sh
 PARALLEL=2
@@ -71,7 +71,7 @@ VISION=0
 
 ## keyを付けてloopbackの外へ
 
-rank 0だけです。エンジンは他のuserが読み書きできるkeyのファイルを断り、変わった後にファイルを読み直します（[APIのkey](configuration.ja.md#apiのkey)）。エンジンは平のHTTPを話すので、信頼できないnetworkでは、前にTLSのproxyを置きます。この系列の道具は、実行する場所の `TENSORFOLD_API_KEY` を送ります：
+rank 0だけです。上流1.4.5から、エンジンはkeyの無いloopbackの外の待ち受けを断り、起動で止まります（exit 2）。エンジンは他のuserが読み書きできるkeyのファイルを断り、変わった後にファイルを読み直します（[APIのkey](configuration.ja.md#apiのkey)）。エンジンは平のHTTPを話すので、信頼できないnetworkでは、前にTLSのproxyを置きます。この系列の道具は、実行する場所の `TENSORFOLD_API_KEY` を送ります：
 
 ```sh
 umask 077; printf 'ops: %s\n' "$(openssl rand -hex 32)" > ~/glm53-tf3/api-key   # on rank 0's host
@@ -100,7 +100,7 @@ TF_HEAT_LOW=86
 
 ## tool引数ゲート
 
-このリポジトリのrelayで、TensorFoldの一部ではありません：各tool callの引数をtoolの必須の欄と照らし、一つでも外れればモデルにもう一度問います。3.11.0からは、`--parallel-tool-calls client` でなければ、エンジンにも1ターンに1つのtool callを求めます（[手順書 §6](../SETUP.ja.md#6-tool引数ゲート任意)）。toolを使うclientはそのportに話します。tool-eval-benchの点にどう効いたかは[検証](validation.ja.md#tool引数ゲート越しのtool)にあります。`v3/` で回します：
+このリポジトリのrelayで、TensorFoldの一部ではありません：各tool callの引数をtoolの必須の欄と照らし、一つでも外れればモデルにもう一度問います。3.11.0からは、`--parallel-tool-calls client` でなければ、エンジンにも1ターンに1つのtool callを求め、3.20.0からはその注が、下書き・用意の頼みは本文を、送る頼みは動作を求める、とも言います（[手順書 §6](../SETUP.ja.md#6-tool引数ゲート任意)）。toolを使うclientはそのportに話します。tool-eval-benchの点にどう効いたかは[検証](validation.ja.md#tool引数ゲート越しのtool)にあります。`v3/` で回します：
 
 ```sh
 python -m glm53_tf tool-gate --port 8896 --upstream http://127.0.0.1:8095 --log ../records/<run>/gate.jsonl
@@ -121,7 +121,7 @@ python -m glm53_tf agent-turns --out ../records/<run>/agent.jsonl
 
 ## 新しいimage
 
-使っているimageを全ホストで二つ目のtagに残して、戻すのをcontainer一つの手間にし、新しいimageはdecode検査から受け入れます（[新しいimageへ移る](operations.ja.md#新しいimageへ移る)）：
+使っているimageを全ホストで二つ目のtagに残して、戻すのをcontainer一つの手間にし、全ホストを一緒に移し（上流1.4.3から、違うエンジンのrankどうしは繋がりません）、新しいimageはdecode検査から受け入れます（[新しいimageへ移る](operations.ja.md#新しいimageへ移る)）：
 
 ```sh
 docker tag glm53-tf3:<in use> glm53-tf3:previous      # on every host, before the new build

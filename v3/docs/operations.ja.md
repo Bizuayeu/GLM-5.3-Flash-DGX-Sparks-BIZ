@@ -9,7 +9,7 @@
 `cluster.sh state/cluster.env start <label>` の終わり方は次のどれかです：
 
 - **`READY after N s`** とrank 0の最後の8行の `[tensorfold]` と `[serve.sh]`。起動の行と、参照機で起動にかかった時間は[手順書 §5](../SETUP.ja.md#5-起動)にあります。
-- **`FAILED on rank R`**：あるrankのlogに `REFUSE` の行があるか、あるrankのcontainerでエンジンが動いていない。台本は全rankのlogの最後の25行（NCCLの `INFO` の行を除く）を表示して終わり、何も止めません。他のrankとメモリの見張りは動いたままのことがあるので、次の起動の前に `cluster.sh state/cluster.env status`、続いて `stop` を実行します。
+- **`FAILED on rank R`**：あるrankのlogに `REFUSE` の行があるか、あるrankのcontainerでエンジンが動いていない。台本は全rankのlogの最後の25行（NCCLの `INFO` の行を除く）を表示して終わり、何も止めません。他のrankとメモリの見張りは動いたままのことがあるので、次の起動の前に `cluster.sh state/cluster.env status`、続いて `stop` を実行します。3.20.0のエンジン（上流1.4.4）からは、起動時のpeer fabricの確かめを通らないrankが `peer-fabric: rank R/N: …; startup refused` で止まり、他のrankはその線が閉じると終わります（`another rank's process ended`）：switchの無いリングのTP=4では、全rankのファイルが `TF_CUDA_PEER_RING=1` を書きます（[手順書 §4](../SETUP.ja.md#4-各ホストのcontainerとrankのファイル)）。これが無いと、参照機の4台のリングはこうしてrank 0で失敗しました。上流1.4.5からは、`HOST` がloopbackの外でkeyの無いrank 0のファイルはエンジンを起動で終わらせ（exit 2）、起動はrank 0で失敗します。上流のソースから読んだもので、参照機では出会っていません（[APIのkey](configuration.ja.md#apiのkey)）。
 - **`TIMEOUT`**：15分以内にrank 0の `serving` の行が出ない。全rankのlogを読み、上と同じく `stop` します。
 - **どのrankも起動する前**：cluster fileの `HOSTS` がrankごとに1台を名指さないときは `HOSTS names N hosts for TP=T`（exit 2）、あるホストのcontainerでエンジンがもう動いているときは `rank R HOST already runs an engine`（exit 1、先にそれを止めます）、そのホストへのSSHかDockerが失敗したときは `rank R HOST: its engines cannot be counted (ssh or docker failed)`（exit 1）、あるホストにrankの鍵が無いか他のユーザーが読めるとき（rankのファイルが別の鍵を名指すホストを除く）は `rank R HOST: WORK/rank.key is missing`（または `is open to other users (chmod 600 it)`）（exit 1、全ホストを確かめてから。[手順書 §4](../SETUP.ja.md#4-各ホストのcontainerとrankのファイル)）。止まったcontainerや無いcontainerは、エンジンが0と数えます。
 
@@ -54,7 +54,7 @@ rankどうしはTCPのsocketではなくRoCEで話す必要があります：
 
 ```sh
 docker rm -f glm53-tf3                                  # containerは起動の合間は眠っているだけ
-v3/scripts/create_container.sh glm53-tf3:3.18.0 ~/glm53-tf3
+v3/scripts/create_container.sh glm53-tf3:3.20.0 ~/glm53-tf3
 ```
 
 `create_container.sh` はcontainerに名前を付けるので、古いものを先に消します（または改名します：`docker rename glm53-tf3 glm53-tf3-old` の後に `docker stop`）。ホストのディレクトリは残ります：rankのファイルとlogです。containerの中では何もbuildしません。
@@ -66,8 +66,8 @@ v3/scripts/create_container.sh glm53-tf3:3.18.0 ~/glm53-tf3
 新しいimageは新しいエンジンのbuildです。日常の利用の前に受け入れ直します。
 
 1. 一台でbuildします（[手順書 §3](../SETUP.ja.md#3-image)）。先に全ホストで、使っているimageに二つ目のtagを付けて残します。戻るのがcontainer一つで済みます。
-2. 他のホストへ読み込み、全ホストのimageのIDを比べます。等しくなければなりません。各containerの `/usr/share/doc/tf3/ENGINE` が、エンジンのcommitと各binaryのSHA-256を示します。
-3. TPごとの既定のcheckpointが変わるリリース（3.12.0のTP=2はJammed XSFP4へ、3.16.0のTP=2はJammed XSFP4 NZ5へ）では、先に全ホストでそれをdownloadして確かめる（`download --tp 2`、`verify-download --tp 2`）か、前のものの `CHECKPOINT` の行を全rankのファイルに足します（[手順書 §2](../SETUP.ja.md#2-checkoutとcheckpoint)）。どちらも無い起動は `serve.sh` で止まり、downloadを名指します。3.17.0からは、全ホストがrankどうしの鍵も持ち（[手順書 §4](../SETUP.ja.md#4-各ホストのcontainerとrankのファイル)）、どのrankのファイルも、そのエンジンが断る `TF_GLM_RANK` と `TF_GLM_WORLD` を書きません。鍵の無い起動は `cluster.sh start` か `serve.sh` で止まり、ファイルを名指します。
+2. 他のホストへ読み込み、全ホストのimageのIDを比べます。等しくなければなりません。全ホストを一緒に移します：上流1.4.3からrankは線を封じるので、3.20.0のエンジンのrankと3.19.0のもののrankは繋がりません。各containerの `/usr/share/doc/tf3/ENGINE` が、エンジンのcommitと各binaryのSHA-256を示します。
+3. TPごとの既定のcheckpointが変わるリリース（3.12.0のTP=2はJammed XSFP4へ、3.16.0のTP=2はJammed XSFP4 NZ5へ）では、先に全ホストでそれをdownloadして確かめる（`download --tp 2`、`verify-download --tp 2`）か、前のものの `CHECKPOINT` の行を全rankのファイルに足します（[手順書 §2](../SETUP.ja.md#2-checkoutとcheckpoint)）。どちらも無い起動は `serve.sh` で止まり、downloadを名指します。3.17.0からは、全ホストがrankどうしの鍵も持ち（[手順書 §4](../SETUP.ja.md#4-各ホストのcontainerとrankのファイル)）、どのrankのファイルも、そのエンジンが断る `TF_GLM_RANK` と `TF_GLM_WORLD` を書きません。鍵の無い起動は `cluster.sh start` か `serve.sh` で止まり、ファイルを名指します。3.20.0からは、TP=4の全rankのファイルが `TF_CUDA_PEER_RING=1` を書き（[手順書 §4](../SETUP.ja.md#4-各ホストのcontainerとrankのファイル)）、`HOST` がloopbackの外のrank 0のファイルは `API_KEY_FILE` も書きます（[APIのkey](configuration.ja.md#apiのkey)）。
 4. 止めてから、全ホストで新しいimageからcontainerを作り直します（[上](#containerを作り直す)）。
 5. 起動し、decode検査から[検証](validation.ja.md)を回します。同じエンジンのcommitのimageは基準のhashを出さなければなりません。エンジンを動かすリリースは、どのhashがなぜ変わるかをその検証に書きます（3.1.0：上流のtiledのkernelでのTP=2。3.3.0：上流1.1.2で、TP=3もそのkernelで）。それ以外の違いは説明すべき所見で、置き換える値ではありません。
 

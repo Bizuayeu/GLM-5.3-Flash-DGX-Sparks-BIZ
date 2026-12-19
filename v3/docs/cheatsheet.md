@@ -23,7 +23,7 @@ v3/scripts/cluster.sh state/cluster.env start ring
 
 ## TP=4 on a ring of four without a switch
 
-Experimental from 3.12.0: four hosts cabled in a ring with no cable across, each with a `/32` address routed over the links, on TP=3's serving values with the wire off, none tuned at four hosts ([serving defaults](../README.md#serving-defaults)). Each rank file names the ring's NCCL lines, its graph and `TF_GLM_PREFILL_REDUCE=gather` ([NCCL](configuration.md#nccl)):
+Experimental from 3.12.0: four hosts cabled in a ring with no cable across, each with a `/32` address routed over the links, on TP=3's serving values with the wire off, none tuned at four hosts ([serving defaults](../README.md#serving-defaults)). Each rank file names the ring's NCCL lines, its graph and `TF_GLM_PREFILL_REDUCE=gather` ([NCCL](configuration.md#nccl)), and from 3.20.0 `TF_CUDA_PEER_RING=1`, which the engine's start-up peer-fabric check needs on a ring without a switch (upstream 1.4.6):
 
 ```sh
 cp v3/examples/tp4-rank0.graph.xml ~/glm53-tf3/graph.xml   # on each host, its rank's graph beside its rank file
@@ -40,7 +40,7 @@ v3/scripts/cluster.sh state/cluster.tp2-06-07.env start pair-b
 
 ## The FP8 latent cache at TP=2
 
-The engine's opt-in FP8 latent cache holds about twice the window per GiB. Outside the acceptance's defaults; upstream calls its qualification pending ([limits](../README.md#limits)). From upstream 1.4.2 it takes the pool's pages with `TF_KV_PAGES=on` in both rank files, beside the release's streams and kept states: in 3.17.0's acceptance on Jammed XSFP4 NZ5 the pool held enough pages for two 1,048,576-token windows, the 199,307-token prompt took 8.6% longer, and the decode check's tokens differ from BF16's ([measured on the release](../README.md#measured-on-the-release)). Without that line (`TF_KV_PAGES` unset or `auto`) it keeps a window per stream and takes one stream and no share, `PARALLEL=1` and an empty `TF_KV_SHARE=` in both rank files: so tried once at TP=2 with XSFP4, one stream fit the 1,048,576-token window and the prefill took about 5% longer. On pages, in both rank files:
+The engine's opt-in FP8 latent cache holds about twice the window per GiB. Outside the acceptance's defaults; upstream calls its qualification pending ([limits](../README.md#limits)). From upstream 1.4.2 it takes the pool's pages with `TF_KV_PAGES=on` in both rank files, beside the release's streams and kept states: in 3.20.0's acceptance on Jammed XSFP4 NZ5 the pool held enough pages for two 1,048,576-token windows, the 199,307-token prompt took 7.6% longer (8.6% in 3.17.0's), and the decode check's tokens differ from BF16's ([measured on the release](../README.md#measured-on-the-release)). Without that line (`TF_KV_PAGES` unset or `auto`) it keeps a window per stream and takes one stream and no share, `PARALLEL=1` and an empty `TF_KV_SHARE=` in both rank files: so tried once at TP=2 with XSFP4, one stream fit the 1,048,576-token window and the prefill took about 5% longer. On pages, in both rank files:
 
 ```sh
 TF_KV_PAGES=on
@@ -54,7 +54,7 @@ v3/scripts/cluster.sh state/cluster.env start fp8 --kv-cache fp8
 
 ## Fewer or more requests at once
 
-The release serves four requests at once at TP=2 and eight at TP=3 and TP=4. An empty `PARALLEL=` lets the engine take what fits, which the acceptance ran (28 streams at TP=2 in 3.17.0's, with no room left for kept states); another number is outside it, and `TF_KV_SHARE` should stay at four states a stream or more ([configuration](configuration.md#rank-file)):
+The release serves four requests at once at TP=2 and eight at TP=3 and TP=4. An empty `PARALLEL=` lets the engine take what fits, which the acceptance ran (28 streams at TP=2 in 3.17.0's and 3.20.0's, with no room left for kept states); another number is outside it, and `TF_KV_SHARE` should stay at four states a stream or more ([configuration](configuration.md#rank-file)):
 
 ```sh
 PARALLEL=2
@@ -71,7 +71,7 @@ VISION=0
 
 ## Serving beyond loopback with a key
 
-Rank 0 only. The engine refuses a key file that other users may read or write, and rereads it after it changes ([API keys](configuration.md#api-keys)); the engine speaks plain HTTP, so a network that is not trusted still wants a proxy with TLS in front. This line's tools send `TENSORFOLD_API_KEY` from where they run:
+Rank 0 only. From upstream 1.4.5 the engine refuses a listener beyond loopback without a key and stops at start (exit 2). The engine refuses a key file that other users may read or write, and rereads it after it changes ([API keys](configuration.md#api-keys)); the engine speaks plain HTTP, so a network that is not trusted still wants a proxy with TLS in front. This line's tools send `TENSORFOLD_API_KEY` from where they run:
 
 ```sh
 umask 077; printf 'ops: %s\n' "$(openssl rand -hex 32)" > ~/glm53-tf3/api-key   # on rank 0's host
@@ -100,7 +100,7 @@ TF_HEAT_LOW=86
 
 ## The tool-argument gate
 
-This repository's relay, not part of TensorFold: it checks each tool call's arguments against the tool's required fields and asks the model once more when one fails; from 3.11.0 it also asks the engine for one tool call a turn, unless `--parallel-tool-calls client` ([setup §6](../SETUP.md#6-tool-argument-gate-optional)). Clients that use tools talk to its port; what it changed in tool-eval-bench's scores is in [validation](validation.md#tools-through-the-tool-argument-gate). Run it from `v3/`:
+This repository's relay, not part of TensorFold: it checks each tool call's arguments against the tool's required fields and asks the model once more when one fails; from 3.11.0 it also asks the engine for one tool call a turn, and from 3.20.0 its note says that a request to draft or prepare asks for the text and a request to send asks for the action, unless `--parallel-tool-calls client` ([setup §6](../SETUP.md#6-tool-argument-gate-optional)). Clients that use tools talk to its port; what it changed in tool-eval-bench's scores is in [validation](validation.md#tools-through-the-tool-argument-gate). Run it from `v3/`:
 
 ```sh
 python -m glm53_tf tool-gate --port 8896 --upstream http://127.0.0.1:8095 --log ../records/<run>/gate.jsonl
@@ -121,7 +121,7 @@ python -m glm53_tf agent-turns --out ../records/<run>/agent.jsonl
 
 ## A new image
 
-Keep the image in use under a second tag on every host, so going back is a container away, and accept the new one from the decode check on ([move to a new image](operations.md#move-to-a-new-image)):
+Keep the image in use under a second tag on every host, so going back is a container away, move every host together (from upstream 1.4.3 ranks of different engines do not connect), and accept the new one from the decode check on ([move to a new image](operations.md#move-to-a-new-image)):
 
 ```sh
 docker tag glm53-tf3:<in use> glm53-tf3:previous      # on every host, before the new build
