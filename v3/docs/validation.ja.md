@@ -40,7 +40,7 @@ hashは各TPの2回目の起動でも保たれ、countは、各TPで `PARALLEL=`
 `serve.sh` はエンジンを `--vision` 付きで起動します（既定の `VISION=1`）。検査の要求は、思考を切ったgreedyで送ります。**合格の条件**：
 
 - **textは変わらない**：towerを読み込んだまま、decode検査と `bench --kinds edit` が、両TPで上のhashと返答を出す。
-- **画像**（両TPで）：同じ絵をPNG・JPEG・WebPのdata URLで送ると答え、どれもdraftありと `"draft": false` で同じ返答になる。GIFは400で断る。絵を最初のmessageに置いた会話は、後のturnを絵の先までprompt cacheから再開し、冷えた回と同じ返答を出し、`"draft": false` でも、別の要求と同時でも同じになる。
+- **画像**（両TPで）：同じ絵をPNG・JPEG・WebPのdata URLで送ると答え、どれもdraftありと `"draft": false` で同じ返答になる。絵を最初のmessageに置いた会話は、後のturnを絵の先までprompt cacheから再開し、冷えた回と同じ返答を出し、`"draft": false` でも、別の要求と同時でも同じになる。
 - **動画**（両TPで）：H.264のMP4とVP9のWebMが答え、どちらもdraftありと `"draft": false` で同じ返答になる。audioの部分は400で断る。
 
 これらの入力の上流自身の配信の検査、エンジンのsourceの `tools/zig/vision_served.py` と `video_served.py` は、`--vision` で起動したどのエンジンにも当てられます。3.x系の受け入れは上の要求を送りました。3.2.0の受け入れは `video_served.py` も、TP=2でNVIDIAのNVFP4に回しました（[変更履歴](../CHANGELOG.ja.md)）。

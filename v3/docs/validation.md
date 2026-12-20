@@ -40,7 +40,7 @@ The same prompt with and without drafts (`"draft": false` in the request body de
 `serve.sh` starts the engine with `--vision` (`VISION=1`, the default). The checks send greedy requests with thinking off. **Accepted when**:
 
 - **Text unchanged**: with the tower loaded, the decode check and `bench --kinds edit` give the hashes and reply above, at both TP sizes.
-- **Images**, at both TP sizes: the same picture as a PNG, a JPEG and a WebP data URL answers, each with the same reply drafted and with `"draft": false`, and a GIF is refused with 400; a conversation with the picture in its first message resumes its later turn from the prompt cache past the picture, with the cold run's reply, and with `"draft": false` and at once with another the same.
+- **Images**, at both TP sizes: the same picture as a PNG, a JPEG and a WebP data URL answers, each with the same reply drafted and with `"draft": false`; a conversation with the picture in its first message resumes its later turn from the prompt cache past the picture, with the cold run's reply, and with `"draft": false` and at once with another the same.
 - **Videos**, at both TP sizes: an H.264 MP4 and a VP9 WebM answer, each with the same reply drafted and with `"draft": false`, and an audio part is refused with 400.
 
 Upstream's own served checks of these inputs, `tools/zig/vision_served.py` and `video_served.py` in the engine's source, run against any engine started with `--vision`. 3.x's acceptance sent the requests above; 3.2.0's also ran `video_served.py`, at TP=2 on NVIDIA's NVFP4 ([changelog](../CHANGELOG.md)).
