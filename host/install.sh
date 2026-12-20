@@ -40,12 +40,14 @@ fi
 systemctl daemon-reload
 systemctl enable --now $units
 systemctl restart gb10-telemetry.service  # enable --now leaves a running logger on the old program
+systemctl restart gb10-clock-cap.service  # the logger is the client that keeps the driver holding the locked clocks
 if [ "$heat_cap" = yes ]; then
   systemctl restart gb10-heat-cap.service  # likewise for the heat cap
 fi
 sleep 5
 systemctl is-active $units
 nvidia-smi -q -d CLOCK | sed -n '/Locked/,+3p;/Max Clocks/,+2p' | head -8
+journalctl -u gb10-clock-cap.service -n 3 --no-pager  # the lock taken after the logger's restart
 tail -n 1 "$(ls -t /var/log/gb10-telemetry/*.jsonl | head -n 1)"  # the newest day's file
 if [ "$heat_cap" = yes ]; then
   /usr/local/sbin/gb10-heat-cap --status

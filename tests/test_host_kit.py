@@ -468,7 +468,15 @@ class InstallTests(unittest.TestCase):
     def test_restarts_the_logger_so_a_reinstall_runs_the_new_program(self):
         # enable --now leaves a running logger on the old program (2026-10-06)
         self.assertIn("systemctl restart gb10-telemetry.service", self.install)
-        self.assertNotIn("restart gb10-clock-cap", self.install)
+
+    def test_locks_the_clocks_again_after_the_logger_restarts(self):
+        # the logger's restart can release the locked clocks: two reference hosts needed the cap
+        # unit's restart by hand after a reinstall (2026-11-11)
+        logger = self.install.find("systemctl restart gb10-telemetry.service")
+        cap = self.install.find("systemctl restart gb10-clock-cap.service")
+        self.assertGreater(cap, logger)
+        self.assertGreater(logger, -1)
+        self.assertIn("journalctl -u gb10-clock-cap.service", self.install)
 
     def test_last_record_is_read_from_one_file(self):
         # GNU tail refuses -1 with several files, and set -e ends the script there
