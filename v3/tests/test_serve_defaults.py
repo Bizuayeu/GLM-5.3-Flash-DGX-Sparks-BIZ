@@ -578,13 +578,13 @@ class ServeTests(unittest.TestCase):
             "mtp-confidence unset",
             "wire 0",
             "reserve 9",
-            "index-nan 1 copies 0 copy-share 0",
+            "index-nan 1 copies 1 copy-share 1",
             "rank-key ROOT/rank.key",
         ):
             self.assertIn(shown, start)
-        _, _, start = self.serve(3, "PARALLEL=\nTF_GLM_COPIES=1\nTF_GLM_COPY_SHARE=1\n")
+        _, _, start = self.serve(3, "PARALLEL=\nTF_GLM_COPIES=0\nTF_GLM_COPY_SHARE=0\n")
         for shown in (
-            "index-nan 1 copies 1 copy-share 1",
+            "index-nan 1 copies 0 copy-share 0",
             "parallel auto",
             "mtp-confidence 0.5",
             "wire 1",
