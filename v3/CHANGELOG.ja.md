@@ -6,7 +6,7 @@
 
 TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` のタグは、見出しにリリースの日付が入った節をこのファイルから公開します。2.x系の履歴は[v2/CHANGELOG.ja.md](../v2/CHANGELOG.ja.md)にあります。
 
-## 3.20.0 — ⟦date⟧
+## 3.20.0 — 2026-12-20
 
 エンジンを、この系列のcommitを持たない上流のTensorFold v1.4.7そのもの（`beb7f1f4`）へ移し、3.17.0から3.19.0がoffに保っていた確かめる写しのdraftを、全てのリリースのファイルでonにします。TP=4のexampleは、エンジンの新しい起動時の確かめにswitchの無いリングを通させ、tool引数ゲートは、送る前に下書きを見せるようmodelに伝えます。checkpointは3.16.0のままで、TP=2はJammed XSFP4 NZ5、TP=3とTP=4はXSFP4です。imageは `glm53-tf3:3.20.0`（`sha256:8b6d34ae6f4f29ee949b788d37fe9621e2f0092821571fdc619762e3accef4b0`）で、3.18.0のもの以来の新しいimageです。
 

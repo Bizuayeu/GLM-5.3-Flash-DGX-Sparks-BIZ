@@ -4,7 +4,7 @@
 
 The 3.x line, served by TensorFold's native engine. A `v3.*` tag publishes its section from this file once the section's heading carries the release date. The 2.x line's history is in [v2/CHANGELOG.md](../v2/CHANGELOG.md).
 
-## 3.20.0 — ⟦date⟧
+## 3.20.0 — 2026-12-20
 
 The engine moves onto upstream TensorFold v1.4.7 itself (`beb7f1f4`), with no commit of this line's, and every release file turns on the verified copies as drafts, which 3.17.0 to 3.19.0 kept off; the TP=4 examples admit the switchless ring at the engine's new start-up check, and the tool-argument gate asks the model to show a draft before it sends it. The checkpoints are 3.16.0's: Jammed XSFP4 NZ5 at TP=2 and XSFP4 at TP=3 and TP=4. The image is `glm53-tf3:3.20.0` (`sha256:8b6d34ae6f4f29ee949b788d37fe9621e2f0092821571fdc619762e3accef4b0`), the first new one since 3.18.0's.
 
