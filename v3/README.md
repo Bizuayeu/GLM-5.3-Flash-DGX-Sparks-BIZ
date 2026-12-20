@@ -212,7 +212,7 @@ The two lines' containers both claim every GPU: run one line's engine at a time 
 | Teacher-forced NLL, ja / en / code / math | 2.5517 / 2.9273 / 1.3136 / 0.6200 | 2.5369 / 2.9244 / 1.3098 / 0.6224 | 2.5262 / 2.9140 / 1.3083 / 0.6248 |
 | tool-eval-bench 3.3.0 through this release's gate / without it | 95 / 92 | 95 / — | — |
 | Japanese and Korean answers with a broken character, temperature 0 / sampled | 0 / 0 | 0 / 0 | 0 / 0 |
-| Forty replies of up to 1,024 tokens after 6,000-token prompts (s, hottest zone of rank 0's host) | 1,209.5, 76.1 °C | 872.8, 84.2 °C | 792.5, 74.7 °C |
+| Forty replies of up to 1,024 tokens after 6,000-token prompts (s, hottest zone of rank 0's host) | 1,209.5, 75.9 °C | 872.8, 84.2 °C | 761.6, 74.4 °C |
 | Hottest zone of a launch, by rank (°C) | 89.2 / 88.9 | 92.3 / 92.1 / 89.5 | 81.9 / 82.1 / 80.8 / 83.4 |
 | Lowest `MemAvailable`, by rank (GiB) | 7 / 9 | 15 / 16 / 21 | 12 / 14 / 14 / 14 |
 
