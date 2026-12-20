@@ -8,17 +8,17 @@ TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` の
 
 ## 3.20.0 — ⟦date⟧
 
-エンジンを、この系列のcommitを持たない上流のTensorFold v1.4.6そのもの（`f9e247ad`）へ移し、3.17.0から3.19.0がoffに保っていた確かめる写しのdraftを、全てのリリースのファイルでonにします。TP=4のexampleは、エンジンの新しい起動時の確かめにswitchの無いリングを通させ、tool引数ゲートは、送る前に下書きを見せるようmodelに伝えます。checkpointは3.16.0のままで、TP=2はJammed XSFP4 NZ5、TP=3とTP=4はXSFP4です。imageは `glm53-tf3:3.20.0`（`sha256:0189cb5ee33389f54533004f85f055faf622e4f3c89f8720df3ebd82d6a749e9`）で、3.18.0のもの以来の新しいimageです。
+エンジンを、この系列のcommitを持たない上流のTensorFold v1.4.7そのもの（`beb7f1f4`）へ移し、3.17.0から3.19.0がoffに保っていた確かめる写しのdraftを、全てのリリースのファイルでonにします。TP=4のexampleは、エンジンの新しい起動時の確かめにswitchの無いリングを通させ、tool引数ゲートは、送る前に下書きを見せるようmodelに伝えます。checkpointは3.16.0のままで、TP=2はJammed XSFP4 NZ5、TP=3とTP=4はXSFP4です。imageは `glm53-tf3:3.20.0`（`sha256:0189cb5ee33389f54533004f85f055faf622e4f3c89f8720df3ebd82d6a749e9`）で、3.18.0のもの以来の新しいimageです。
 
 ### Engine
 
-- forkのbranch `release/3.20.0` は上流のv1.4.6（`f9e247ad`）そのものです。`config/engine.lock.json` とDockerfileの `ENGINE_REF` がそのcommitに固定します。3.17.0から3.19.0は1.4.2でした。Zigのcompiler、xgrammar、mediaのreleaseは、これまでどおりtagが固定するものです。
+- forkのbranch `release/3.20.0` は上流のv1.4.7（`beb7f1f4`）そのものです。`config/engine.lock.json` とDockerfileの `ENGINE_REF` がそのcommitに固定します。3.17.0から3.19.0は1.4.2でした。Zigのcompiler、xgrammar、mediaのreleaseは、これまでどおりtagが固定するものです。
 - 1.4.4から、複数のrankの起動はどれも、配信の前にpeer fabricを確かめ、通らなければ起動を断ります。切るswitchはありません。switchの無い4台のリングでは、point to pointが隣より先のrankへ届かないので、[TP=4のexample](examples/tp4-rank0.env)は全rankで `TF_CUDA_PEER_RING=1` を設定します（1.4.6、#9775）。そのようなリングを集団通信のechoだけで通します。これが無いと、参照機の4台のリングは起動で止まりました（`peer-fabric: rank 1/4: PeerFabricCopy; startup refused`）。TP=2の対と3台のリングは、これ無しで起動しました。
-- 1.4.3から、rankは鍵を示した後の線のrecordを全て封じます（#3101、#3102）。1.4.2のrankと1.4.6のrankは繋がらないので、**全ホストを一緒に3.20.0のimageへ移します**。
+- 1.4.3から、rankは鍵を示した後の線のrecordを全て封じます（#3101、#3102）。1.4.2のrankと1.4.7のrankは繋がらないので、**全ホストを一緒に3.20.0のimageへ移します**。
 - 1.4.5から、API keyの無いloopbackの外のlistenerはエンジンを起動で止めます（exit 2）。1.4.2はwarningを出すだけでした。`serve.sh` は `HOST` が別の値を言わなければrank 0を `127.0.0.1` に置くので、リリースのファイルは当たりません。**`HOST=0.0.0.0` を書くrank 0のファイル**は `API_KEY_FILE` も書きます（[APIのkey](docs/configuration.ja.md#apiのkey)）。
 - 1.4.3から、終わったstreamのpromptの状態はslotが使い直されるまでslotに残り（`TF_GLM_KEPT_SLOT`、#5682、既定でon）、1.4.5からmodelの `config.json` を型を厳しく読みます（#10049）。XSFP4もJammed XSFP4 NZ5も読み込めます。1.4.6はstreamのtool callとthinkingを新しいparserで読みます（#10068）。
-- 3.17.0が写しをoffにした[TensorFold #7527](https://github.com/ashhart/TensorFold/issues/7527)は、上流が1.4.3で直しました（#7667）：`MTP_CONFIDENCE` があり写しがonの時、MTP headの深さは測った率に従います。1.4.6はこの系列の#7897も持ちます。写しがoffの時、sampleしたMTPのdraftを、深さごとに見た一致で値付けします。リリースのファイルが今設定するように写しがonなら、これは効きません。
-- 1.4.2から1.4.6の間の変更それぞれの効きは、分けて測っていません。3.17.0の受け入れと同じホストで、38,960 tokenのpromptはTP=2とTP=4で1,525.9・1,887.8に対して1,542.5・1,850.5 tok/s、3つの長いpromptはどちらのTPでも3.17.0の時間の1%以内でした。TP=3の受け入れの起動は昼に回し、2,014.8に対して1,888.2、長いpromptは4.6〜7.5%長く、熱の待ちは2秒と10秒に対して2秒と12秒で、その間3つのrankがそろって約33秒ごとに1〜2秒止まっていました。次の夜にリリースのimageを写しのoff・on・on・offで4回起動すると、1,978.3〜2,007.7 tok/s、199,307 tokenのpromptは100.6に対して100.9〜101.9秒で、止まったのは1回目の起動だけ、どれも1台のホストのmemoryのcompaction（`kcompactd`）がcoreをほぼ1つ使っていた間でした。TP=4では、draftを切ったdecodeの1 stepが、promptの長さとstreamの数の12 cell全部で3.17.0の−1.24%〜+0.32%の内でした（同じ形を名指した起動どうし。[リリースでの測定値](README.ja.md#リリースでの測定値)）。
+- 3.17.0が写しをoffにした[TensorFold #7527](https://github.com/ashhart/TensorFold/issues/7527)は、上流が1.4.3で直しました（#7667）：`MTP_CONFIDENCE` があり写しがonの時、MTP headの深さは測った率に従います。上流は1.4.6からこの系列の#7897も持ちます。写しがoffの時、sampleしたMTPのdraftを、深さごとに見た一致で値付けします。リリースのファイルが今設定するように写しがonなら、これは効きません。
+- 1.4.2から1.4.7の間の変更それぞれの効きは、分けて測っていません。3.17.0の受け入れと同じホストで、38,960 tokenのpromptはTP=2とTP=4で1,525.9・1,887.8に対して1,542.5・1,850.5 tok/s、3つの長いpromptはどちらのTPでも3.17.0の時間の1%以内でした。TP=3の受け入れの起動は昼に回し、2,014.8に対して1,888.2、長いpromptは4.6〜7.5%長く、熱の待ちは2秒と10秒に対して2秒と12秒で、その間3つのrankがそろって約33秒ごとに1〜2秒止まっていました。次の夜にリリースのimageを写しのoff・on・on・offで4回起動すると、1,978.3〜2,007.7 tok/s、199,307 tokenのpromptは100.6に対して100.9〜101.9秒で、止まったのは1回目の起動だけ、どれも1台のホストのmemoryのcompaction（`kcompactd`）がcoreをほぼ1つ使っていた間でした。TP=4では、draftを切ったdecodeの1 stepが、promptの長さとstreamの数の12 cell全部で3.17.0の−1.24%〜+0.32%の内でした（同じ形を名指した起動どうし。[リリースでの測定値](README.ja.md#リリースでの測定値)）。
 
 ### Serving defaults
 
@@ -31,7 +31,7 @@ TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` の
 
 ### Image and launch
 
-- [TP=4のexample](examples/tp4-rank0.env)は全rankで `TF_CUDA_PEER_RING=1` を設定し（上記）、1.4.6に無いこの系列の#7829（`TF_GLM_LINK_GRAPHS`）の2行を、`TF_GLM_PREFILL_REDUCE=gather` の横にcommentで書きます。それを持つエンジンでは、2つの印を外せばonになります。**3.19.xからのTP=4の配備**は、全rankのファイルに `TF_CUDA_PEER_RING=1` の行を足します。exampleはimageに入りません。
+- [TP=4のexample](examples/tp4-rank0.env)は全rankで `TF_CUDA_PEER_RING=1` を設定し（上記）、1.4.7に無いこの系列の#7829（`TF_GLM_LINK_GRAPHS`）の2行を、`TF_GLM_PREFILL_REDUCE=gather` の横にcommentで書きます。それを持つエンジンでは、2つの印を外せばonになります。**3.19.xからのTP=4の配備**は、全rankのファイルに `TF_CUDA_PEER_RING=1` の行を足します。exampleはimageに入りません。
 - `serve.sh` のcodeは3.19.0のままで、リリースのファイルのcommentでない行で違うのは写しの2行だけです。それでエンジンの環境と `serve.sh` の起動の行は、どのTPでも `copies` と `copy-share` を1で持ちます。
 
 ### Tools
@@ -42,7 +42,7 @@ TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` の
 
 - READMEの状況・エンジン・配信の既定・安全の段落は3.20.0のもので、写しの段落は3.20.0が測ったことを書きます。[リリースでの測定値](README.ja.md#リリースでの測定値)はTP=2・TP=3・TP=4の3.20.0のもので、3.17.0から3.19.0の測定値の段は[測定値](docs/measurements.ja.md#3190)へ移しました。
 - [検証](docs/validation.ja.md)のtoolの節はtool-eval-bench 3.3.0のもので、その点は3.1.0の点と並べません（3.2.0で採点の版が入りました）。TP=3とJammed XSFP4 NZ5の値は3.20.0の受け入れを書きます。
-- [設定](docs/configuration.ja.md)は `TF_CUDA_PEER_RING`、`TF_GLM_KEPT_SLOT`、写しの新しい既定、ゲートの注、keyの無いloopbackの外のlistenerの断りを名指します。[決定](docs/decisions.ja.md)の写しの行は3.20.0のもので、付いていく上流のリリースに1.4.6が入りました。[手順書](SETUP.ja.md)の§4と§5、[チートシート](docs/cheatsheet.ja.md)、[運用](docs/operations.ja.md)は、peer fabricの確かめと封じた線が配備に求めることを書きます。
+- [設定](docs/configuration.ja.md)は `TF_CUDA_PEER_RING`、`TF_GLM_KEPT_SLOT`、写しの新しい既定、ゲートの注、keyの無いloopbackの外のlistenerの断りを名指します。[決定](docs/decisions.ja.md)の写しの行は3.20.0のもので、付いていく上流のリリースに1.4.7が入りました。[手順書](SETUP.ja.md)の§4と§5、[チートシート](docs/cheatsheet.ja.md)、[運用](docs/operations.ja.md)は、peer fabricの確かめと封じた線が配備に求めることを書きます。
 - [リリースでの測定値](README.ja.md#リリースでの測定値)に、フルベンチのTP=3のFreedomBenchを書きました（写しのoffとonで答えは文字まで同じ）。回し方は[ベンチマークの方法](docs/benchmarks.ja.md#freedombench)にあります。
 - README・手順書・運用のコマンドは `glm53-tf3:3.20.0` をbuildして名指します。
 

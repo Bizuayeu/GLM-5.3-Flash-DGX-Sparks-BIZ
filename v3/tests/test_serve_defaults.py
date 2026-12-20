@@ -79,7 +79,7 @@ class ReleaseDefaultsTests(unittest.TestCase):
 
     def test_every_tp_keeps_nan_index_scores_and_writes_the_copies_on(self):
         # From 3.17.0, every size: TF_GLM_INDEX_NAN on (upstream 1.4.2, off by default). From 3.20.0 (upstream
-        # 1.4.6) the copies on at every size, where 3.17.0 to 3.19.0 wrote them off. The engine refuses
+        # 1.4.7) the copies on at every size, where 3.17.0 to 3.19.0 wrote them off. The engine refuses
         # TF_GLM_COPY_SHARE=1 without TF_GLM_COPIES=1 (glm/cuda_copy_policy.zig), so both stay together.
         for tp in SIZES:
             values = defaults(tp)
