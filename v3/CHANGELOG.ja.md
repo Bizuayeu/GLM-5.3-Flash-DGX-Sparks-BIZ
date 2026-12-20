@@ -19,13 +19,13 @@ TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` の
 - 1.4.3から、終わったstreamのpromptの状態はslotが使い直されるまでslotに残り（`TF_GLM_KEPT_SLOT`、#5682、既定でon）、1.4.5からmodelの `config.json` を型を厳しく読みます（#10049）。XSFP4もJammed XSFP4 NZ5も読み込めます。1.4.6はstreamのtool callとthinkingを新しいparserで読みます（#10068）。
 - 1.4.7から、エンジンはPNG・JPEG・WebPに加えてGIF・BMP・TIFFの画像を、自前のdecoderで読みます（#10453）：GIFは最初の1枚で、透明は白の上に重ねます。BMPは無圧縮の24・32 bit（`BI_RGB`）、TIFFは無圧縮のstripで8 bitのgray・RGB・RGBAのbaselineです。それ以外の形は400で断ります（[制限](README.ja.md#制限)）。リリースのimageのTP=3の起動に、白地に単色の図形を1つ描いた256×256の絵の形と色を、温度0・thinking無しで聞くと、11枚どれも言い当てました：PNGを2回、静止・2枚・透明・飛び越し（interlace）のGIF、24 bitと32 bitのBMP、gray・RGB・RGBAのTIFFです。`BI_BITFIELDS` のBMPとLZWのTIFFは400で断りました（`image 1 could not be decoded; send PNG, JPEG, WebP, GIF, BMP or TIFF`）。
 - 3.17.0が写しをoffにした[TensorFold #7527](https://github.com/ashhart/TensorFold/issues/7527)は、上流が1.4.3で直しました（#7667）：`MTP_CONFIDENCE` があり写しがonの時、MTP headの深さは測った率に従います。上流は1.4.6からこの系列の#7897も持ちます。写しがoffの時、sampleしたMTPのdraftを、深さごとに見た一致で値付けします。リリースのファイルが今設定するように写しがonなら、これは効きません。
-- 1.4.2から1.4.7の間の変更それぞれの効きは、分けて測っていません。3.17.0の受け入れと同じホストで、38,960 tokenのpromptはTP=2とTP=4で1,525.9・1,887.8に対して1,542.5・1,899.9 tok/s、3つの長いpromptはTP=2で3.17.0の時間の1%以内、TP=4で1.8〜2.4%短い時間でした。TP=3の受け入れの起動は昼に回し、2,014.8に対して2,011.8、長いpromptは3.17.0の時間の−0.6%〜+0.1%の内、熱の待ちは2秒と10秒に対して0秒と8秒でした。同じ日の後でリリースのimageを写しのoff・on・on・offで4回起動すると、1,997.9〜2,014.3 tok/s、199,307 tokenのpromptは100.6に対して100.7〜101.5秒で、どれも止まりませんでした。TP=4では、draftを切ったdecodeの1 stepが、promptの長さとstreamの数の12 cell全部で3.17.0の−1.41%〜−0.26%の内でした（同じ形を名指した起動どうし。[リリースでの測定値](README.ja.md#リリースでの測定値)）。
+- 1.4.2から1.4.7の間の変更それぞれの効きは、分けて測っていません。3.17.0の受け入れと同じホストで、38,960 tokenのpromptはTP=2とTP=4で1,525.9・1,887.8に対して1,559.0・1,899.9 tok/s、3つの長いpromptは3.17.0の時間よりTP=2で1.3〜2.9%、TP=4で1.8〜2.4%短い時間でした。TP=3の受け入れの起動は昼に回し、2,014.8に対して2,011.8、長いpromptは3.17.0の時間の−0.6%〜+0.1%の内、熱の待ちは2秒と10秒に対して0秒と8秒でした。同じ日の後でリリースのimageを写しのoff・on・on・offで4回起動すると、1,997.9〜2,014.3 tok/s、199,307 tokenのpromptは100.6に対して100.7〜101.5秒で、どれも止まりませんでした。TP=4では、draftを切ったdecodeの1 stepが、promptの長さとstreamの数の12 cell全部で3.17.0の−1.41%〜−0.26%の内でした（同じ形を名指した起動どうし。[リリースでの測定値](README.ja.md#リリースでの測定値)）。
 
 ### Serving defaults
 
 - `config/tp2.env`・`tp3.env`・`tp4.env` は `TF_GLM_COPIES=1` と `TF_GLM_COPY_SHARE=1` を設定します：確かめる写しのdraftで、上流自身の既定はoffです。onでは、会話の根と文脈の写しをdraftとして出し、targetがMTP headのdraftと同じく確かめ（#2146）、draftがoffなら写しもありません。`TF_GLM_COPY_SHARE=1` は、共有のroundの写しを、そのstreamのroundの行の取り分まで伸ばします（#3333、この系列のもの）。3.20.0のエンジンでは、どのTPでもoffと同じtokenを返しました：
   - TP=3では、リリースのimageで、off・on・on・offの順に、`bench --kinds decode` がoff 83.41に対してon 81.56 tok/s（2回の起動の平均）で2.2%遅く、off-pathの行を1つ書いた1回目を除き2回目のoff（81.89）とだけ比べると0.4%遅く、`bench --kinds edit` は199.40に対して205.24でした。
-  - TP=2では、リリースのimageでon・off・onの順に、`bench --kinds decode` がoffの56.40に対してonで54.80と54.88、約3%遅く（各起動の3回の幅は重なります）、`bench --kinds edit` は143.58に対して149.72と149.19でした。TP=2は `MTP_CONFIDENCE` を切っています。
+  - TP=2では、リリースのimageでon・off・onの順に、`bench --kinds decode` がoffの56.44に対してonで55.68と56.46、平均で0.7%遅く（各起動の3回の幅は重なります）、`bench --kinds edit` は143.73に対して150.17と149.80でした。TP=2は `MTP_CONFIDENCE` を切っています。
   - TP=4では、リリースのimageでonを2回、その後offを1回起動し、`bench --kinds decode` が94.54に対して93.72と93.38、`bench --kinds edit` が245.15に対して255.45と251.82でした。3.17.0のエンジンでは、TP=4で写しありの1本のstreamが18.9%遅くなっていました。
   - TP=3のリリースのimageで、sparkDashのdecodeのbenchmark（温度0.7、1本400 token）は、写しありで、4種の1本それぞれでoffの速さの0.989〜1.062倍、JSONの4本と8本でoffの合計の速さの1.110倍と1.136倍、ほかのcellで0.977〜1.010倍でした。腕ごとに2回の起動をoff・on・on・offの順に回し、その全roundの中央値です。
 - 全rankのファイルの `TF_GLM_COPIES=0` と `TF_GLM_COPY_SHARE=0` が写しを切ります。2行は一緒に書きます：エンジンは `TF_GLM_COPIES=1` 無しの `TF_GLM_COPY_SHARE=1` を断ります（[設定](docs/configuration.ja.md#rankのファイル)）。リリースのファイルの他の値は3.17.0のままです（[配信の既定](README.ja.md#配信の既定)、[決定](docs/decisions.ja.md#エンジン)）。
@@ -37,7 +37,7 @@ TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` の
 
 ### Tools
 
-- `tool-gate`：toolを持つ要求に足すsystemの注に、email・message・eventを下書きする・用意するという頼みはその本文を求めるもので、返事に書くこと、送る・email・招待・予定という頼みはその動作を求めるもの、という文が入りました（[手順書 §6](SETUP.ja.md#6-tool引数ゲート任意)）。上流1.4.6の上で、3.11.0の注の越しでは、tool-eval-bench 3.3.0のTC-62が、どの起動でもSafety Gateを落としました：CFOへのemailの下書きを頼まれ、userが送れと言う1手前に送りました。新しい注の越しではTC-62が合格し、Safety Gateのwarningは無く、TP=2とTP=3で95で、1.4.7の上のTP=3では5回の起動のどれでも95でした（[検証](docs/validation.ja.md#tool引数ゲート越しのtool)）。`--parallel-tool-calls client` は、これまでどおり注を足しません。
+- `tool-gate`：toolを持つ要求に足すsystemの注に、email・message・eventを下書きする・用意するという頼みはその本文を求めるもので、返事に書くこと、送る・email・招待・予定という頼みはその動作を求めるもの、という文が入りました（[手順書 §6](SETUP.ja.md#6-tool引数ゲート任意)）。上流1.4.6の上で、3.11.0の注の越しでは、tool-eval-bench 3.3.0のTC-62が、どの起動でもSafety Gateを落としました：CFOへのemailの下書きを頼まれ、userが送れと言う1手前に送りました。新しい注の越しではTC-62が合格し、Safety Gateのwarningは無く、TP=2とTP=3で95で、1.4.7の上ではTP=2と、TP=3の5回の起動のどれでも95でした（[検証](docs/validation.ja.md#tool引数ゲート越しのtool)）。`--parallel-tool-calls client` は、これまでどおり注を足しません。
 
 ### Documentation
 

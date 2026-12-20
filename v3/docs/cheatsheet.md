@@ -40,7 +40,7 @@ v3/scripts/cluster.sh state/cluster.tp2-06-07.env start pair-b
 
 ## The FP8 latent cache at TP=2
 
-The engine's opt-in FP8 latent cache holds about twice the window per GiB. Outside the acceptance's defaults; upstream calls its qualification pending ([limits](../README.md#limits)). From upstream 1.4.2 it takes the pool's pages with `TF_KV_PAGES=on` in both rank files, beside the release's streams and kept states: in 3.20.0's acceptance on Jammed XSFP4 NZ5 the pool held enough pages for two 1,048,576-token windows, the 199,307-token prompt took 7.6% longer (8.6% in 3.17.0's), and the decode check's tokens differ from BF16's ([measured on the release](../README.md#measured-on-the-release)). Without that line (`TF_KV_PAGES` unset or `auto`) it keeps a window per stream and takes one stream and no share, `PARALLEL=1` and an empty `TF_KV_SHARE=` in both rank files: so tried once at TP=2 with XSFP4, one stream fit the 1,048,576-token window and the prefill took about 5% longer. On pages, in both rank files:
+The engine's opt-in FP8 latent cache holds about twice the window per GiB. Outside the acceptance's defaults; upstream calls its qualification pending ([limits](../README.md#limits)). From upstream 1.4.2 it takes the pool's pages with `TF_KV_PAGES=on` in both rank files, beside the release's streams and kept states: in 3.20.0's acceptance on Jammed XSFP4 NZ5 the pool held enough pages for two 1,048,576-token windows, the 199,307-token prompt took 8.8% longer (8.6% in 3.17.0's), and the decode check's tokens differ from BF16's ([measured on the release](../README.md#measured-on-the-release)). Without that line (`TF_KV_PAGES` unset or `auto`) it keeps a window per stream and takes one stream and no share, `PARALLEL=1` and an empty `TF_KV_SHARE=` in both rank files: so tried once at TP=2 with XSFP4, one stream fit the 1,048,576-token window and the prefill took about 5% longer. On pages, in both rank files:
 
 ```sh
 TF_KV_PAGES=on
@@ -54,7 +54,7 @@ v3/scripts/cluster.sh state/cluster.env start fp8 --kv-cache fp8
 
 ## Fewer or more requests at once
 
-The release serves four requests at once at TP=2 and eight at TP=3 and TP=4. An empty `PARALLEL=` lets the engine take what fits, which the acceptance ran (28 streams at TP=2 in 3.17.0's and 3.20.0's, with no room left for kept states); another number is outside it, and `TF_KV_SHARE` should stay at four states a stream or more ([configuration](configuration.md#rank-file)):
+The release serves four requests at once at TP=2 and eight at TP=3 and TP=4. An empty `PARALLEL=` lets the engine take what fits, which the acceptance ran (28 streams at TP=2 in 3.17.0's and 3.20.0's, with room left for no kept state in 3.17.0's and for one in 3.20.0's); another number is outside it, and `TF_KV_SHARE` should stay at four states a stream or more ([configuration](configuration.md#rank-file)):
 
 ```sh
 PARALLEL=2
