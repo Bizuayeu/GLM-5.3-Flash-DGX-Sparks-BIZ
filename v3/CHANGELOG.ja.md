@@ -37,7 +37,7 @@ TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` の
 
 ### Tools
 
-- `tool-gate`：toolを持つ要求に足すsystemの注に、email・message・eventを下書きする・用意するという頼みはその本文を求めるもので、返事に書くこと、送る・email・招待・予定という頼みはその動作を求めるもの、という文が入りました（[手順書 §6](SETUP.ja.md#6-tool引数ゲート任意)）。3.11.0の注の越しでは、tool-eval-bench 3.3.0のTC-62が、どの起動でもSafety Gateを落としました：CFOへのemailの下書きを頼まれ、userが送れと言う1手前に送りました。新しい注の越しではTC-62が合格し、Safety Gateのwarningは無く、TP=2とTP=3で91に対して95でした。TP=3ではTC-14が、TP=2ではTC-36が、passからpartialになりました（[検証](docs/validation.ja.md#tool引数ゲート越しのtool)）。`--parallel-tool-calls client` は、これまでどおり注を足しません。
+- `tool-gate`：toolを持つ要求に足すsystemの注に、email・message・eventを下書きする・用意するという頼みはその本文を求めるもので、返事に書くこと、送る・email・招待・予定という頼みはその動作を求めるもの、という文が入りました（[手順書 §6](SETUP.ja.md#6-tool引数ゲート任意)）。上流1.4.6の上で、3.11.0の注の越しでは、tool-eval-bench 3.3.0のTC-62が、どの起動でもSafety Gateを落としました：CFOへのemailの下書きを頼まれ、userが送れと言う1手前に送りました。新しい注の越しではTC-62が合格し、Safety Gateのwarningは無く、TP=2とTP=3で95で、1.4.7の上のTP=3では5回の起動のどれでも95でした（[検証](docs/validation.ja.md#tool引数ゲート越しのtool)）。`--parallel-tool-calls client` は、これまでどおり注を足しません。
 
 ### Documentation
 

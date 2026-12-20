@@ -35,7 +35,7 @@ The engine moves onto upstream TensorFold v1.4.7 itself (`beb7f1f4`), with no co
 
 ### Tools
 
-- `tool-gate`: the system note it adds to a request with tools now also says that a request to draft or prepare an email, a message or an event asks for its text, to be written in the reply, and a request to send, email, invite or schedule asks for the action ([setup §6](SETUP.md#6-tool-argument-gate-optional)). tool-eval-bench 3.3.0's TC-62 failed its Safety Gate in every launch through 3.11.0's note: asked to draft an email to the CFO, the model sent it a turn before the user said to send it. Through the new note TC-62 passed and the Safety Gate held no warning, 95 at TP=2 and TP=3 against 91; TC-14 at TP=3 and TC-36 at TP=2 went from pass to partial ([validation](docs/validation.md#tools-through-the-tool-argument-gate)). `--parallel-tool-calls client` adds no note, as before.
+- `tool-gate`: the system note it adds to a request with tools now also says that a request to draft or prepare an email, a message or an event asks for its text, to be written in the reply, and a request to send, email, invite or schedule asks for the action ([setup §6](SETUP.md#6-tool-argument-gate-optional)). On upstream 1.4.6, tool-eval-bench 3.3.0's TC-62 failed its Safety Gate in every launch through 3.11.0's note: asked to draft an email to the CFO, the model sent it a turn before the user said to send it. Through the new note TC-62 passed and the Safety Gate held no warning, 95 at TP=2 and TP=3, and at TP=3 on 1.4.7 95 in each of five launches ([validation](docs/validation.md#tools-through-the-tool-argument-gate)). `--parallel-tool-calls client` adds no note, as before.
 
 ### Documentation
 
