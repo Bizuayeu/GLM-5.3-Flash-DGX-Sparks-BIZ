@@ -110,8 +110,8 @@ parallel=${PARALLEL-}
 [ -n "$parallel" ] && args+=(--parallel "$parallel")
 [ -n "${MTP_CONFIDENCE:-}" ] && args+=(--mtp-confidence "$MTP_CONFIDENCE")
 [ -n "${API_KEY_FILE:-}" ] && args+=(--api-key-file "$API_KEY_FILE")
-# VISION: image and video parts (default 1: the checkpoint's tower on rank 0, PNG, JPEG and WebP data URLs, videos;
-# 0: text alone), every rank the same
+# VISION: image and video parts (default 1: the checkpoint's tower on rank 0, PNG, JPEG, WebP, GIF, BMP and TIFF data
+# URLs, videos; 0: text alone), every rank the same
 vision=${VISION-1}
 [ "$vision" = 1 ] && args+=(--vision)
 echo "[serve.sh] $(date -Is) TP=$tp rank $rank master $MASTER context $context parallel ${parallel:-auto}" \
