@@ -491,6 +491,13 @@ class InstallTests(unittest.TestCase):
         self.assertRegex(unit, r"(?m)^User=@SERVICE_USER@$")
         self.assertIn("@SERVICE_USER@", self.install)
 
+    def test_logger_starts_after_the_cap_so_a_boots_first_row_is_under_it(self):
+        # a reference host's first row after a reboot came 0.5 s before the cap (2026-12-20)
+        unit = (HOST / "gb10-telemetry.service").read_text(encoding="utf-8")
+        after = re.search(r"(?m)^After=(.*)$", unit).group(1).split()
+        self.assertIn("gb10-clock-cap.service", after)
+        self.assertIn("nvidia-persistenced.service", after)
+
     def installed(self, text):
         """The files a part of install.sh installs, as {destination: source}."""
         files = dict(

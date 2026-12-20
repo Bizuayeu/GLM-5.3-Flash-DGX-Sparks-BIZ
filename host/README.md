@@ -10,7 +10,7 @@ Host-side tools, independent of the serving engine, against the GB10 hard power-
 |---|---|
 | `gb10-clock-cap.service` | systemd oneshot: locks the GPU clock range at every boot with `nvidia-smi -lgc`, and releases it with `-rgc` when stopped |
 | `gb10-telemetry` | Python logger: one JSON line every 2 s, fsynced line by line so the last samples survive a power-off, into `/var/log/gb10-telemetry/<UTC date>.jsonl`; keeps 14 days |
-| `gb10-telemetry.service` | runs the logger as a service user (`Restart=always`) |
+| `gb10-telemetry.service` | runs the logger as a service user (`Restart=always`), started after the cap so that a boot's first row is under it |
 | `install.sh` | installs and enables both units, restarts the logger so that a reinstall runs the new program and then the clock cap, as the logger's restart can release the locked clocks, then prints their state, the locked clocks, the cap's last journal lines and the last telemetry line; with `--heat-cap`, the heat cap too |
 | `cool-gate` | waits until the host has cooled down, reading the telemetry |
 | `thermal-watch` | stops the engine when the host stays too hot, reading the telemetry |
