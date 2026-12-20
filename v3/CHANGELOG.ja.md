@@ -8,7 +8,7 @@ TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` の
 
 ## 3.20.0 — ⟦date⟧
 
-エンジンを、この系列のcommitを持たない上流のTensorFold v1.4.7そのもの（`beb7f1f4`）へ移し、3.17.0から3.19.0がoffに保っていた確かめる写しのdraftを、全てのリリースのファイルでonにします。TP=4のexampleは、エンジンの新しい起動時の確かめにswitchの無いリングを通させ、tool引数ゲートは、送る前に下書きを見せるようmodelに伝えます。checkpointは3.16.0のままで、TP=2はJammed XSFP4 NZ5、TP=3とTP=4はXSFP4です。imageは `glm53-tf3:3.20.0`（`sha256:0189cb5ee33389f54533004f85f055faf622e4f3c89f8720df3ebd82d6a749e9`）で、3.18.0のもの以来の新しいimageです。
+エンジンを、この系列のcommitを持たない上流のTensorFold v1.4.7そのもの（`beb7f1f4`）へ移し、3.17.0から3.19.0がoffに保っていた確かめる写しのdraftを、全てのリリースのファイルでonにします。TP=4のexampleは、エンジンの新しい起動時の確かめにswitchの無いリングを通させ、tool引数ゲートは、送る前に下書きを見せるようmodelに伝えます。checkpointは3.16.0のままで、TP=2はJammed XSFP4 NZ5、TP=3とTP=4はXSFP4です。imageは `glm53-tf3:3.20.0`（`sha256:8b6d34ae6f4f29ee949b788d37fe9621e2f0092821571fdc619762e3accef4b0`）で、3.18.0のもの以来の新しいimageです。
 
 ### Engine
 
@@ -49,7 +49,7 @@ TensorFoldのネイティブエンジンで配信する3.x系です。`v3.*` の
 
 ### Accepted
 
-2026-12-19に参照機で、リリースのimage（`glm53-tf3:3.20.0`、`sha256:0189cb5ee33389f54533004f85f055faf622e4f3c89f8720df3ebd82d6a749e9`）をそれ自身の `serve.sh` と `cluster.sh` で、全containerを効率coreに置き、rankのファイルには起動ごとの行のほか何も書かずに起動しました。TP=2は3.17.0と同じく `tp2-04-05` のexampleの対で回しました。各TPの既定のcheckpointで、リリースのファイルの起動が3.17.0のdecode検査のhashと `bench --kinds edit` の返答を、1回目がNLLを返し（TP=2とTP=3では基準値）、199,307・499,254・1,035,295 tokenのpromptの合言葉はすべて見つかり、`mojibake` は化けた文字を見つけませんでした。写しをoffにした起動は、TP=2とTP=4で同じhash・編集の返答・同時のgreedyの返答を返しました。ゲート越しのtool-eval-bench 3.3.0はTP=2とTP=3で95、Safety Gateはwarning無しで合格でした。TP=4では、draftを切ったdecodeの1 stepが12 cell全部で3.17.0の−1.41%〜−0.26%の内でした。見張りが止めた起動はありません。TP=2とTP=4では熱で待った起動はありません。昼に回したTP=3では、499,254 tokenと1,035,295 tokenのpromptが熱で0秒と8秒待ち、ホストの熱の上限が、長い方の途中と、thinkingを切った同じpromptの途中で、rank 0とrank 1のホストを2,200 MHzから2,000 MHzに下げました。
+2026-12-20に参照機で、リリースのimage（`glm53-tf3:3.20.0`、`sha256:8b6d34ae6f4f29ee949b788d37fe9621e2f0092821571fdc619762e3accef4b0`）をそれ自身の `serve.sh` と `cluster.sh` で、全containerを効率coreに置き、rankのファイルには起動ごとの行のほか何も書かずに起動しました。TP=2は3.17.0と同じく `tp2-04-05` のexampleの対で回しました。各TPの既定のcheckpointで、リリースのファイルの起動が3.17.0のdecode検査のhashと `bench --kinds edit` の返答を、1回目がNLLを返し（TP=2とTP=3では基準値）、199,307・499,254・1,035,295 tokenのpromptの合言葉はすべて見つかり、`mojibake` は化けた文字を見つけませんでした。写しをoffにした起動は、TP=2とTP=4で同じhash・編集の返答・同時のgreedyの返答を返しました。ゲート越しのtool-eval-bench 3.3.0はTP=2とTP=3で95、Safety Gateはwarning無しで合格でした。TP=4では、draftを切ったdecodeの1 stepが12 cell全部で3.17.0の−1.41%〜−0.26%の内でした。見張りが止めた起動はありません。TP=2とTP=4では熱で待った起動はありません。昼に回したTP=3では、499,254 tokenと1,035,295 tokenのpromptが熱で0秒と8秒待ち、ホストの熱の上限が、長い方の途中と、thinkingを切った同じpromptの途中で、rank 0とrank 1のホストを2,200 MHzから2,000 MHzに下げました。
 
 ### Not in 3.20.0
 
