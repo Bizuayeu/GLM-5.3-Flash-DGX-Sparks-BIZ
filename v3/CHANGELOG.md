@@ -4,6 +4,14 @@
 
 The 3.x line, served by TensorFold's native engine. A `v3.*` tag publishes its section from this file once the section's heading carries the release date. The 2.x line's history is in [v2/CHANGELOG.md](../v2/CHANGELOG.md).
 
+## 3.20.2 — 2026-12-22
+
+Documents. No file of the image changes; it stays 3.20.1's (`glm53-tf3:3.20.1`, `sha256:058cf2dfa5fe8384bb57bdad281cbc40d4605dea8dac4d5f6b5264969adedec9`).
+
+### Documentation
+
+- [Host preparation](../docs/hosts.md#host-daemons) names DGX Dashboard's admin service, which runs `apt update` every hour from the minute it started: requests that overlap the two minutes after it were about 2% slower to the first token on two reference hosts serving another model, ERNIE 5.5. It says how to find the minute and the past runs, how to stop the service and what that is expected to cost. This line's model has not been measured that way.
+
 ## 3.20.1 — 2026-12-21
 
 Notes, checks and host tools on 3.20.0's engine: upstream TensorFold v1.4.7 (`beb7f1f4`), the same `tensorfold-native` byte for byte. The release files' notes say what 3.20.0 measured of the copies, and `serve.sh`'s says which images 1.4.7 reads; three checks that 3.20.0's acceptance only recorded now decide it; the host kit locks the clocks again after a reinstall restarts the logger, and at boot locks them once the logger runs; the links to upstream's pages point to v1.4.7. The checkpoints and every serving value are 3.20.0's. The image is `glm53-tf3:3.20.1` (`sha256:058cf2dfa5fe8384bb57bdad281cbc40d4605dea8dac4d5f6b5264969adedec9`); of its files only `serve.sh`, the release files and `THIRD_PARTY_NOTICES.md` differ from 3.20.0's, in comments and a note.
