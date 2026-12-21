@@ -40,7 +40,7 @@ hashは各TPの2回目の起動でも保たれ、countは、各TPで `PARALLEL=`
 `serve.sh` はエンジンを `--vision` 付きで起動します（既定の `VISION=1`）。検査の要求は、思考を切ったgreedyで送ります。**合格の条件**：
 
 - **textは変わらない**：towerを読み込んだまま、decode検査と `bench --kinds edit` が、両TPで上のhashと返答を出す。
-- **画像**（両TPで）：同じ絵をPNG・JPEG・WebPのdata URLで送ると答え、どれもdraftありと `"draft": false` で同じ返答になる。絵を最初のmessageに置いた会話は、後のturnを絵の先までprompt cacheから再開し、冷えた回と同じ返答を出し、`"draft": false` でも、別の要求と同時でも同じになる。
+- **画像**（両TPで）：同じ絵をPNG・JPEG・WebPのdata URLで送ると答え、どれもdraftありと `"draft": false` で同じ返答になる。GIFで送っても答え、32 bitの `BI_BITFIELDS` のBMPは400で断られる。絵を最初のmessageに置いた会話は、後のturnを絵の先までprompt cacheから再開し、冷えた回と同じ返答を出し、`"draft": false` でも、別の要求と同時でも同じになる。
 - **動画**（両TPで）：H.264のMP4とVP9のWebMが答え、どちらもdraftありと `"draft": false` で同じ返答になる。audioの部分は400で断る。
 
 これらの入力の上流自身の配信の検査、エンジンのsourceの `tools/zig/vision_served.py` と `video_served.py` は、`--vision` で起動したどのエンジンにも当てられます。3.x系の受け入れは上の要求を送りました。3.2.0の受け入れは `video_served.py` も、TP=2でNVIDIAのNVFP4に回しました（[変更履歴](../CHANGELOG.ja.md)）。
@@ -148,7 +148,7 @@ tool-eval-bench run --model glm-tf --base-url http://127.0.0.1:8896 --format ope
 
 ## 応答を止める
 
-**合格の条件**（両TPで、思考を切って）：1から1,000までの数を書かせるstreamの要求を約5秒でクライアントが切ると、15秒以内に `/health` の `live` blockに接続が残らず、直後の短い要求が10秒以内に答える。同じ要求にstop文字列 `"\n300\n"` を付けると299で終わり、`finish_reason` が `stop`。約93,000 tokenの台帳のpromptを、読んでいる途中の3秒でクライアントが切ると、直後の短い要求が、prompt全体が最初のtokenまでにかかる時間の半分未満で答える。基準値：切ったpromptの後、短い要求はTP=2で0.31秒、TP=3で1.59秒で答え、prompt全体の最初のtokenまでは67.5秒と49.2秒でした。TP=3ではstop文字列の要求が上限まで走ります。既知の振る舞いです（[XSFP4](#xsfp4)）。
+**合格の条件**（両TPで、思考を切って）：1から1,000までの数を書かせるstreamの要求を約5秒でクライアントが切ると、15秒以内に `/health` の `live` blockに接続が残らず、直後の短い要求が10秒以内に答える。1から100までの数を書かせる要求にstop文字列 `"\n50\n"` を付けると49で終わり、`finish_reason` が `stop`。約93,000 tokenの台帳のpromptを、読んでいる途中の3秒でクライアントが切ると、直後の短い要求が、prompt全体が最初のtokenまでにかかる時間の半分未満で答える。基準値：切ったpromptの後、短い要求はTP=2で0.31秒、TP=3で1.59秒で答え、prompt全体の最初のtokenまでは67.5秒と49.2秒でした。3.20.0まではstop文字列は1,000までの要求の `"\n300\n"` で、TP=3とTP=4では数え上げが300の前で繰り返しに入りました（[XSFP4](#xsfp4)）。3.20.1の受け入れは100まで数えさせ、どのTPでも49で止まりました。
 
 ## 返答の長い連続
 
@@ -182,7 +182,7 @@ python3 tools/bench_concurrent.py http://127.0.0.1:8095 glm-tf --tokens 256 --re
 
 `PARALLEL=` を空にすると、エンジンはKVのpageの上でTP=2で8本、TP=3で8本のstreamを取り、どれもそのTPのcountのhashを出しました。rank 0の `kv pool idle` の行はどれも合っていました：約束されたpageは0で、空きのpageとprompt cacheのpageでpoolの全部です。このエンジン（上流1.2.1）は、cacheがpageを持つ間この行に ` (UNEVEN)` と付けました。上流1.2.2（#1993）からは、合っているidleのpoolに印は付きません。上流1.2.7の上の3.12.0の受け入れでは、rank 0のこの行1,384本のどれにも付きませんでした。draftした応答はserialと同じでした（絵を含む要求も）。H.264とVP9の動画はdraftしても `"draft": false` でも同じ応答で、GIFとaudioの部分は400で断られました。3.9.0の受け入れでは、TP=2でもTP=3でも、熱で待った要求はありませんでした。昼に回した3.16.0のTP=3の起動と、夜に回した3.17.0の起動は待ちました（[メモリと温度](#メモリと温度)）。
 
-**TP=3の既知の振る舞い。** [応答を止める](#応答を止める)のstop文字列の要求は、4,000 tokenの上限まで走ります：数え上げが300の前で繰り返しに入るためで、上流1.1.1でも1.1.5でも1.2.1でも1.4.2でも1.4.6でも1.4.7でも同じでした（切った応答と切ったpromptは合格）。[promptのscoreと構造化出力](#promptのscoreと構造化出力)のscoreもgrammarも無い要求は、NVIDIAのNVFP4が「… pronounced」で終わったのに対して「 Paris. In French, Paris is spelled」で終わり、そのhashは上の値です。どちらも既知の振る舞いで（[3.3.0の測定値](measurements.ja.md#330)）、受け入れを止める理由にはしません。
+**TP=3の既知の振る舞い。** 3.20.0までの[応答を止める](#応答を止める)のstop文字列の要求は、1,000まで数えさせ、4,000 tokenの上限まで走りました：数え上げが300の前で繰り返しに入るためで、上流1.1.1でも1.1.5でも1.2.1でも1.4.2でも1.4.6でも1.4.7でも同じでした（切った応答と切ったpromptは合格）。3.20.1からは100まで数えさせ、50で止めます。[promptのscoreと構造化出力](#promptのscoreと構造化出力)のscoreもgrammarも無い要求は、NVIDIAのNVFP4が「… pronounced」で終わったのに対して「 Paris. In French, Paris is spelled」で終わり、そのhashは上の値です。どちらも既知の振る舞いで（[3.3.0の測定値](measurements.ja.md#330)）、受け入れを止める理由にはしません。
 
 ## Jammed XSFP4
 
