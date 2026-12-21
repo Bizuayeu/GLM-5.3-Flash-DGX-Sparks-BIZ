@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from glm53_tf import client, score_nll
-from tests.fakes import BytesReply
+from tests.fakes import Reply
 
 SET = Path(__file__).resolve().parents[1] / "config/nll_set.json"
 
@@ -208,7 +208,7 @@ class ApiKeyTests(unittest.TestCase):
 
         def urlopen(req, timeout=None):
             got.append(req.get_header("Authorization"))
-            return BytesReply(b"{}")
+            return Reply([b"{}"])
 
         with (
             patch.dict("os.environ", env),

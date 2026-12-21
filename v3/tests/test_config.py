@@ -53,7 +53,7 @@ class CheckoutLayoutTests(unittest.TestCase):
 class CheckpointTests(unittest.TestCase):
     def test_xsfp4_jammed_and_nz5_are_the_choices(self):
         self.assertEqual(config.CHECKPOINTS, ("xsfp4", "jammed", "nz5"))
-        for name in ("pinned", "axl"):
+        for name in ("pinned", "axl", "other"):
             with (
                 self.subTest(checkpoint=name),
                 self.assertRaisesRegex(ValueError, "unknown checkpoint"),
@@ -98,10 +98,6 @@ class CheckpointTests(unittest.TestCase):
         self.assertEqual(
             config.checkpoint_sizes({2: "a", 3: "b", 4: "a"}), "a at 2 and 4, b at 3"
         )
-
-    def test_an_unknown_checkpoint_is_refused(self):
-        with self.assertRaisesRegex(ValueError, "unknown checkpoint"):
-            config.checkpoint("other", Path("state"))
 
 
 if __name__ == "__main__":
