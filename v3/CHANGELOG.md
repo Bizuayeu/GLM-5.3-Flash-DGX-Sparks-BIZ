@@ -6,16 +6,17 @@ The 3.x line, served by TensorFold's native engine. A `v3.*` tag publishes its s
 
 ## 3.20.1 — 2026-12-21
 
-Notes, checks and host tools on 3.20.0's engine: upstream TensorFold v1.4.7 (`beb7f1f4`), the same `tensorfold-native` byte for byte. The release files' notes say what 3.20.0 measured of the copies, and `serve.sh`'s says which images 1.4.7 reads; three checks that 3.20.0's acceptance only recorded now decide it; the host kit locks the clocks again after a reinstall restarts the logger, and at boot locks them once the logger runs; the links to upstream's pages point to v1.4.7. The checkpoints and every serving value are 3.20.0's. The image is `glm53-tf3:3.20.1` (`sha256:3c02b55cae5ffb9fbb52d680eaa9234e0bf463c96c32525f0f4aae35974d9bcb`); of its files only `serve.sh` and the release files differ from 3.20.0's, in comments.
+Notes, checks and host tools on 3.20.0's engine: upstream TensorFold v1.4.7 (`beb7f1f4`), the same `tensorfold-native` byte for byte. The release files' notes say what 3.20.0 measured of the copies, and `serve.sh`'s says which images 1.4.7 reads; three checks that 3.20.0's acceptance only recorded now decide it; the host kit locks the clocks again after a reinstall restarts the logger, and at boot locks them once the logger runs; the links to upstream's pages point to v1.4.7. The checkpoints and every serving value are 3.20.0's. The image is `glm53-tf3:3.20.1` (`sha256:3c02b55cae5ffb9fbb52d680eaa9234e0bf463c96c32525f0f4aae35974d9bcb`); of its files only `serve.sh`, the release files and `THIRD_PARTY_NOTICES.md` differ from 3.20.0's, in comments and a note.
 
 ### Serving defaults
 
-- `config/tp2.env`, `tp3.env` and `tp4.env` keep 3.20.0's values. The note on `TF_GLM_COPIES` now reads that the copies are on from 3.20.0, on upstream 1.4.7, the engine's own default being off, with one stream's decode within the launches' spread, edits in fewer rounds and JSON at four and eight streams faster, as 3.20.0 measured them. 3.20.0's note named 1.4.6 and said one stream at TP=3 decoded as fast as off.
+- `config/tp2.env`, `tp3.env` and `tp4.env` keep 3.20.0's values. The note on `TF_GLM_COPIES` now reads that the copies are on from 3.20.0, on upstream 1.4.7, the engine's own default being off, with one stream's decode within the launches' spread, edits in fewer rounds and, at TP=3, JSON at four and eight streams faster, as 3.20.0 measured them. 3.20.0's note named 1.4.6 and said one stream at TP=3 decoded as fast as off.
 
 ### Image and launch
 
 - `serve.sh`'s note on `VISION` names GIF, BMP and TIFF data URLs beside PNG, JPEG and WebP, as 1.4.7 reads them. Its code is 3.20.0's.
 - The [TP=4 examples](examples/tp4-rank0.env)' notes on this line's #7829 say it is not in 1.4.7, where they said 1.4.6.
+- `serve.sh`'s head says the release files name the settings by TP size, some of them the same at every size, where it said they held what differs by TP. `THIRD_PARTY_NOTICES.md`, under `/usr/share/doc/tf3/`, says the engine's `build_ffmpeg.sh` configures FFmpeg the same from upstream 1.4.2 to the pinned 1.4.7, where it named 1.4.2.
 
 ### Host tools
 
@@ -27,6 +28,8 @@ Notes, checks and host tools on 3.20.0's engine: upstream TensorFold v1.4.7 (`be
 - [Validation](docs/validation.md)'s image check asks a GIF of the picture to answer and a 32-bit `BI_BITFIELDS` BMP to be refused with 400, and its stop string's check asks for the numbers from 1 to 100 and stops at 50, where it asked for 1,000 and stopped at 300, which the count did not reach at TP=3 and TP=4; the [benchmark method](docs/benchmarks.md) says so too.
 - The [README](README.md)'s links to upstream's API page and runbook point to v1.4.7, where they pointed to v1.4.2; the sentence quoted from the API page and both headings are in 1.4.7.
 - The commands in the README, setup and operations build and name `glm53-tf3:3.20.1`.
+- The [README](README.md)'s status and measured on the release name 3.20.1's acceptance, and its list of 3.20.0's launches names the four at TP=4 that gave the copies' figures there. The [decisions](docs/decisions.md)' row on the copies links the README for 3.20.0's figures rather than repeating them.
+- The [benchmark method](docs/benchmarks.md) names TP=4 among the sizes that run the long prompts and the forty replies, and not the tool-eval. The [cheatsheet](docs/cheatsheet.md) gives 3.20.0's twelve minutes to a million-token prompt's first token at TP=2, and says which TP=2 pairs have served. Validation's Jammed XSFP4 and Jammed XSFP4 NZ5 sections say their 299 is the stop check's up to 3.20.0. The tool gate's `--help` says its note asks for a draft's text when a draft is asked for, where it said a draft was shown before a send.
 
 ### Accepted
 
