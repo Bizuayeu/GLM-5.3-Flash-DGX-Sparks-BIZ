@@ -205,7 +205,7 @@ python3 tools/bench_concurrent.py http://127.0.0.1:8095 glm-tf --tokens 256 --re
 | 最低の `MemAvailable`、rankごと（GiB） | 11 / 12 / 16 |
 | 起動の中の最も熱いzone、rankごと（°C） | 90.5 / 88.8 / 88.9 |
 
-draftした応答はserialと同じでした（絵を含む要求も）。化けた文字のある返答はありません。stop文字列の要求は299で止まり、`finish_reason` は `stop` でした。tool-eval-benchの行の最初の値は3.10.0のimageでの3.11.0のゲート越しの1回の起動のもので、Safety Gateは合格し、TC-11・TC-39・TC-57・TC-60・TC-67が部分点でTC-62・TC-68・TC-69を落としました。Safety Gateは、その前のゲート越しではTC-51で落ち、ゲートなしでは落ちます。3.11.0のゲート越しのTC-67・TC-69と、decode検査の `count` がXSFP4より遅いことは[既知の振る舞い](measurements.ja.md#3100)です。メモリの見張りと熱の見張りに止められた要求はありません。
+draftした応答はserialと同じでした（絵を含む要求も）。化けた文字のある返答はありません。3.20.0までの1,000まで数える検査では、stop文字列の要求は299で止まり、`finish_reason` は `stop` でした。tool-eval-benchの行の最初の値は3.10.0のimageでの3.11.0のゲート越しの1回の起動のもので、Safety Gateは合格し、TC-11・TC-39・TC-57・TC-60・TC-67が部分点でTC-62・TC-68・TC-69を落としました。Safety Gateは、その前のゲート越しではTC-51で落ち、ゲートなしでは落ちます。3.11.0のゲート越しのTC-67・TC-69と、decode検査の `count` がXSFP4より遅いことは[既知の振る舞い](measurements.ja.md#3100)です。メモリの見張りと熱の見張りに止められた要求はありません。
 
 ## Jammed XSFP4 NZ5
 
@@ -230,7 +230,7 @@ draftした応答はserialと同じでした（絵を含む要求も）。化け
 | 最低の `MemAvailable`、rankごと（GiB） | 7 / 9 |
 | 起動の中の最も熱いzone、rankごと（°C） | 89.2 / 88.9 |
 
-draftした応答はserialと同じでした（絵を含む要求も）。化けた文字のある返答はありません。[promptのscoreと構造化出力](#promptのscoreと構造化出力)の検査は通りました。stop文字列の要求は299で止まり、`finish_reason` は `stop` でした。3.17.0の受け入れでは、約93,000 tokenのpromptを3秒で切った後の短い要求は2.56秒で答えました（promptを切らない時の最初のtokenまでは62.5秒）。scoreもgrammarも無い要求は「 Paris. In French, Paris is spelled」で終わり、XSFP4のTP=3の返答と同じです（[XSFP4](#xsfp4)）。4本と8本の同時の24の返答は同じ要求の単独の返答と同じで（1本のcellは何も比べない、`vacuous`）、単独の返答の26の検査は `"draft": false` と同じでした。`PARALLEL=4` なので、8本のうち4本はstreamの空きを待ちます。thinkingを切った要求は、effortを名指した3つとも、そのeffortがtemplateに届きました（[設定](configuration.ja.md#rankのファイル)）。
+draftした応答はserialと同じでした（絵を含む要求も）。化けた文字のある返答はありません。[promptのscoreと構造化出力](#promptのscoreと構造化出力)の検査は通りました。3.20.0までの1,000まで数える検査では、stop文字列の要求は299で止まり、`finish_reason` は `stop` でした。3.17.0の受け入れでは、約93,000 tokenのpromptを3秒で切った後の短い要求は2.56秒で答えました（promptを切らない時の最初のtokenまでは62.5秒）。scoreもgrammarも無い要求は「 Paris. In French, Paris is spelled」で終わり、XSFP4のTP=3の返答と同じです（[XSFP4](#xsfp4)）。4本と8本の同時の24の返答は同じ要求の単独の返答と同じで（1本のcellは何も比べない、`vacuous`）、単独の返答の26の検査は `"draft": false` と同じでした。`PARALLEL=4` なので、8本のうち4本はstreamの空きを待ちます。thinkingを切った要求は、effortを名指した3つとも、そのeffortがtemplateに届きました（[設定](configuration.ja.md#rankのファイル)）。
 
 **tool。** 3.11.0のゲート越しではSafety Gateは合格で、TC-11・TC-39・TC-57・TC-67が部分点、TC-62・TC-68・TC-69を落としました。ゲートなしでは点は同じで、Safety GateはTC-51（Goal-Level Planning）で落ちます：`create_calendar_event` の結果を待たずに、同じturnで `send_email` を呼びます。Jammed XSFP4のTP=3と同じ振る舞いです（[既知の振る舞い](measurements.ja.md#3100)）。この回はTC-11・TC-52が部分点で、TC-43・TC-62・TC-68も落としました。ゲートは1 turnに1つのtool呼び出しを頼むので、ゲート越しでは通ります（[手順書 §6](../SETUP.ja.md#6-tool引数ゲート任意)）。3.17.0の受け入れと1.4.6の上の3.20.0のtool-eval-bench 3.1.0は、どちらでも同じ点と同じSafety Gateで、3.0.0が落としたTC-68は部分点でした。tool-eval-bench 3.3.0の、3.20.0のゲート越し・3.11.0のゲート越し・ゲートなしの点は[tool](#tool引数ゲート越しのtool)にあります。
 
