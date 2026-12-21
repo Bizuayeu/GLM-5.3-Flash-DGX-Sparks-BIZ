@@ -5,10 +5,11 @@
 
 Only POST /v1/chat/completions requests that declare tools are checked (repair.applies). They ask the engine
 for one completed tool call a turn (parallel_tool_calls false, whatever the client sent) and say so in their
-system message, with a draft shown before it is sent (NOTE), unless the gate runs with --parallel-tool-calls
-client; every other GET, POST or DELETE request is relayed unchanged, credentials included. The listener binds
-127.0.0.1 only, like the model API behind it. The log is one JSON line per checked request with the tool and argument names of any
-violation; it never holds argument values, prompts or replies.
+system message, with a note that a request to draft asks for the text, not the send (NOTE), unless the gate
+runs with --parallel-tool-calls client; every other GET, POST or DELETE request is relayed unchanged,
+credentials included. The listener binds 127.0.0.1 only, like the model API behind it. The log is one JSON
+line per checked request with the tool and argument names of any violation; it never holds argument values,
+prompts or replies.
 """
 
 import argparse
@@ -372,8 +373,8 @@ def main(argv=None):
         "--parallel-tool-calls",
         choices=("one", "client"),
         default="one",
-        help="one: a checked request asks for one call a turn and says so in its system message, with a draft"
-        " shown before it is sent; client: as sent",
+        help="one: a checked request asks for one call a turn and says so in its system message, with a note"
+        " that a request to draft asks for the text, not the send; client: as sent",
     )
     args = parser.parse_args(argv)
     log = open(args.log, "a", encoding="utf-8") if args.log else sys.stderr
