@@ -147,7 +147,13 @@ class ToolDefaultsTests(unittest.TestCase):
 
     def test_the_clients_default_to_serve_sh_s_address_and_name(self):
         serve = serve_defaults()
-        for module in ("bench", "decode_check", "long_input", "mojibake"):
+        for module in (
+            "agent_turns",
+            "bench",
+            "decode_check",
+            "long_input",
+            "mojibake",
+        ):
             self.assertEqual(
                 source_default(module, "BASE"),
                 f"http://{serve['host']}:{serve['port']}",
