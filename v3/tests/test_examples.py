@@ -85,7 +85,8 @@ class RingOfFourTests(unittest.TestCase):
 
     def test_every_rank_takes_the_rings_lines(self):
         # gather, since split sends to every rank; the ring and its graph; connections on first use, which NCCL takes
-        # only with cuMem, which the engine turns off unless the rank file sets it.
+        # only with cuMem, which the engine turns off unless the rank file sets it; the peer-fabric check's ring mode,
+        # without which the engine refuses to start where point to point reaches no rank past a neighbour.
         masters = set()
         for rank in range(4):
             with self.subTest(rank=rank):
@@ -96,6 +97,7 @@ class RingOfFourTests(unittest.TestCase):
                 self.assertEqual(values["NCCL_GRAPH_FILE"], "/work/graph.xml")
                 self.assertEqual(values["NCCL_RUNTIME_CONNECT"], "1")
                 self.assertEqual(values["NCCL_CUMEM_ENABLE"], "1")
+                self.assertEqual(values["TF_CUDA_PEER_RING"], "1")
                 text = (EXAMPLES / f"tp4-rank{rank}.env").read_text(encoding="utf-8")
                 self.assertIn(
                     f"examples/tp4-rank{rank}.graph.xml to /work/graph.xml", text
