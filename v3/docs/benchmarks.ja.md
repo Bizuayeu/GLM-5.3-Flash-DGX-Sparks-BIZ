@@ -39,8 +39,8 @@
 
 長いpromptはどれも番号付きの行の台帳で（`Ledger <i>: the river barge delivered sacks of barley to the northern granary at dusk.`）、system messageは `You are a careful archivist. Read the ledger.`、temperature 0、effort lowで、行数はエンジンの `/tokenize` で目標に合わせます。各行の `cached` は、promptがprompt cacheから再開したtoken数を示します。受け入れでは、TP=3で3本続けたものも含め、どの長いpromptも全体を読みました（`cached` 0）。
 
-- **199,652 tokenに合言葉一つ**、真ん中に。streamなし、最大512 token。応答に合言葉があれば正答です。両TPで。
-- **499,622 tokenと1,036,859 tokenに合言葉三つ**（先頭から20分の1、真ん中、末尾から20分の1）、TP=3。TP=2では3.5.0から499,622 tokenのもの、3.9.0から両方。streamで最大256 token、最初にstreamで届いたtokenまでをクライアントが測ります。応答が三つとも挙げれば正答です。
+- **199,652 tokenに合言葉一つ**、真ん中に。streamなし、最大512 token。応答に合言葉があれば正答です。どのTPでも。
+- **499,622 tokenと1,036,859 tokenに合言葉三つ**（先頭から20分の1、真ん中、末尾から20分の1）、TP=3。TP=2では3.5.0から499,622 tokenのもの、3.9.0から両方、TP=4では3.12.0から両方。streamで最大256 token、最初にstreamで届いたtokenまでをクライアントが測ります。応答が三つとも挙げれば正答です。
 
 promptの熱の待ちは、要求の開始と終了の間のrank 0の `heat_wait_s` の行から読みます。
 
@@ -56,7 +56,7 @@ NLL採点セットと採点は[検証](validation.ja.md#teacher-forced-nll)の�
 
 ## ゲート越しのtool
 
-1.x系と同じ呼び方のtool-eval-benchをtool引数ゲート越しに（[検証](validation.ja.md#tool引数ゲート越しのtool)）、各TPで1回。69のシナリオは冷却なしで続けて走ります。
+1.x系と同じ呼び方のtool-eval-benchをtool引数ゲート越しに（[検証](validation.ja.md#tool引数ゲート越しのtool)）、TP=2とTP=3で起動ごとに1回。TP=4では回しません。69のシナリオは冷却なしで続けて走ります。
 
 ## FreedomBench
 
@@ -64,7 +64,7 @@ NLL採点セットと採点は[検証](validation.ja.md#teacher-forced-nll)の�
 
 ## 返答の長い連続
 
-40の要求を間を置かずに続けて、streamなしで。どれも一つのuser messageで：`nonce <新しいUUID>` の1行、生成した200の関数（`def helper_<i>(values, scale=<i mod 13 + 1>):` で `[v * scale + <i> for v in values if v % <i mod 5 + 2>]` を返す）のcode block（chat templateを含めて約6,000 token）、`Review this module in detail: for each group of helpers, what it does, its bugs and how to fix them.`。最大1,024 token、temperature 0、effort low、`clear_thinking`。coding agentのturn、つまり毎回新しい文章を読んでから書くことを表すもので、各TPでtool-evalの後に走らせます。
+40の要求を間を置かずに続けて、streamなしで。どれも一つのuser messageで：`nonce <新しいUUID>` の1行、生成した200の関数（`def helper_<i>(values, scale=<i mod 13 + 1>):` で `[v * scale + <i> for v in values if v % <i mod 5 + 2>]` を返す）のcode block（chat templateを含めて約6,000 token）、`Review this module in detail: for each group of helpers, what it does, its bugs and how to fix them.`。最大1,024 token、temperature 0、effort low、`clear_thinking`。coding agentのturn、つまり毎回新しい文章を読んでから書くことを表すもので、各TPで、tool-evalを回すTPではその後に走らせます。
 
 ## 同時の要求
 
