@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -39,13 +40,15 @@ GOOD = [
 ]
 
 
-def run(replies, argv=(), sent=None):
+def run(replies, argv=(), sent=None, auth=None):
     """Run main() against canned replies, one per request; return (exit status, printed rows)."""
     sent = [] if sent is None else sent
+    auth = [] if auth is None else auth
     queue = list(replies)
 
     def urlopen(req, timeout=None):
         sent.append((req.full_url, json.loads(req.data)))
+        auth.append(req.get_header("Authorization"))
         return Reply([json.dumps(queue.pop(0)).encode()])
 
     out = io.StringIO()
@@ -69,6 +72,8 @@ class ConversationTests(unittest.TestCase):
                 {k: body[k] for k in ("stream", "temperature", "reasoning_effort")},
                 {"stream": False, "temperature": 0, "reasoning_effort": "low"},
             )
+            # tool-eval-bench's reply cap in docs/validation.md
+            self.assertEqual(body["max_tokens"], 4096)
             self.assertEqual(body["tools"], agent_turns.TOOLS)
         first, second, third = (body["messages"] for _, body in sent)
         self.assertEqual([m["role"] for m in first], ["system", "user"])
@@ -94,16 +99,35 @@ class ConversationTests(unittest.TestCase):
         self.assertEqual([r["turn_tokens"] for r in rows], [[], [], []])
         self.assertEqual(rows[1]["tensorfold"], BLOCK)
 
+    def test_a_row_keeps_the_blocks_timings_and_token_hash_alone(self):
+        wide = reply("Barley", None, "stop", 8192, 9100)
+        wide["tensorfold"] = {**BLOCK, "engine": "tensorfold-native", "drafts": 3}
+        _, rows = run([GOOD[0], wide, GOOD[2]])
+        self.assertEqual(rows[1]["tensorfold"], BLOCK)
+
 
 class VerdictTests(unittest.TestCase):
     def test_a_turn_token_as_text_exits_1_and_is_named(self):
-        for field in ("content", "reasoning_content"):
-            with self.subTest(field=field):
-                bad = reply("Barley", None, "stop", 8192, 9100)
-                bad["choices"][0]["message"][field] = "Barley<|assistant|>Barley"
-                status, rows = run([GOOD[0], bad, GOOD[2]])
-                self.assertEqual(status, 1)
-                self.assertEqual(rows[1]["turn_tokens"], ["<|assistant|>"])
+        for token in ("<|assistant|>", "<|user|>", "<|observation|>", "<|system|>"):
+            for field in ("content", "reasoning_content"):
+                with self.subTest(token=token, field=field):
+                    bad = reply("Barley", None, "stop", 8192, 9100)
+                    bad["choices"][0]["message"][field] = f"Barley{token}Barley"
+                    status, rows = run([GOOD[0], bad, GOOD[2]])
+                    self.assertEqual(status, 1)
+                    self.assertEqual(rows[1]["turn_tokens"], [token])
+
+    def test_the_answers_words_and_the_cache_are_recorded_not_judged(self):
+        status, rows = run(
+            [
+                GOOD[0],
+                reply("Oats", None, "stop", 0, 9100),
+                reply("spring", None, "stop", 0, 9120),
+            ]
+        )
+        self.assertEqual(status, 0)
+        self.assertEqual([r["found"] for r in rows], [None, False, False])
+        self.assertEqual([r["cached"] for r in rows], [0, 0, 0])
 
     def test_no_tool_call_first_ends_the_run_with_1(self):
         sent = []
@@ -124,6 +148,21 @@ class VerdictTests(unittest.TestCase):
                 json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()
             ]
         self.assertEqual(kept, [{"earlier": 1}, *rows])
+
+
+class ApiKeyTests(unittest.TestCase):
+    def test_with_a_key_every_request_carries_it(self):
+        auth = []
+        with patch.dict(os.environ, {"TENSORFOLD_API_KEY": "k1"}):
+            run(GOOD, auth=auth)
+        self.assertEqual(auth, ["Bearer k1"] * 3)
+
+    def test_without_a_key_no_request_carries_one(self):
+        auth = []
+        with patch.dict(os.environ):
+            os.environ.pop("TENSORFOLD_API_KEY", None)
+            run(GOOD, auth=auth)
+        self.assertEqual(auth, [None] * 3)
 
 
 if __name__ == "__main__":
