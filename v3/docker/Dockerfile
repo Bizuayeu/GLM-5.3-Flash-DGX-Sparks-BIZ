@@ -28,9 +28,9 @@ ARG FFMPEG_URL=https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
 ARG FFMPEG_SHA256=8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e
 
 # The media libraries, beside the engine's build: shared TurboJPEG and WebP decoder, and a static PIC FFmpeg with the
-# engine's tools/zig/build_ffmpeg.sh configuration (its decoders, muxers and bit-stream filters; no external encoder,
-# as the stage has no pkg-config to find one, so its manifest lists none; no GPL parts: LGPL-2.1), linked into libtfvideo
-# below
+# engine's tools/zig/build_ffmpeg.sh configuration (its decoders, parsers, demuxers, muxers and bit-stream filters; no
+# external encoder, as the stage has no pkg-config to find one, so its manifest lists none; no GPL parts: LGPL-2.1),
+# linked into libtfvideo below
 FROM ${BUILD_IMAGE} AS media
 ARG JPEG_TURBO_URL
 ARG JPEG_TURBO_SHA256

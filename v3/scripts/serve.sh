@@ -1,12 +1,12 @@
 #!/bin/bash
 # Inside the container, on every rank: serve.sh TP RANK RANK_ENV [more `tensorfold-native serve` arguments]
 # The 3.x serving defaults: the MTP head's drafts (the engine's default), replies of up to 32,768 tokens when a request
-# names no limit, high reasoning effort, and what differs by TP: the settings the release's tp2.env, tp3.env and
-# tp4.env, which sit beside this script, name. The rank file follows them, so its value wins, every rank the same. An
-# empty value turns a number or word setting off, or leaves the engine's own (the reserve); the on/off settings (the
-# list onoff below) take 1 or 0, and another value, an empty one included, stops the start. An empty PARALLEL leaves
-# the streams to the engine, which sizes them and the prompt cache from the memory free at start, so they can differ
-# between starts; an empty CONTEXT or CHECKPOINT keeps the release's.
+# names no limit, high reasoning effort, and the settings by TP size, some of them the same at every size, that the
+# release's tp2.env, tp3.env and tp4.env, which sit beside this script, name. The rank file follows them, so its value
+# wins, every rank the same. An empty value turns a number or word setting off, or leaves the engine's own (the
+# reserve); the on/off settings (the list onoff below) take 1 or 0, and another value, an empty one included, stops the
+# start. An empty PARALLEL leaves the streams to the engine, which sizes them and the prompt cache from the memory free
+# at start, so they can differ between starts; an empty CONTEXT or CHECKPOINT keeps the release's.
 # RANK_ENV is this host's file (examples/tp*-rank*.env): its NCCL settings and MASTER, rank 0's address on the link
 # between the hosts (at TP=3 and TP=4, where the hosts form a ring, a /32 address the ring's routes reach). The engine
 # takes its place from --tp, --rank, --master and --master-port (from upstream 1.4.0 it refuses TF_GLM_WORLD and
