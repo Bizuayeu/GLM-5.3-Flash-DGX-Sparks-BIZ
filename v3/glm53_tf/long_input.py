@@ -40,7 +40,8 @@ THREE = {
     "end": "SAFFRON-LYNX-7731",
 }
 KEPT = ("prefill_seconds", "time_to_first_token", "token_sha256")
-# The reasoning efforts the server takes (upstream 1.4.2's fields.zig); none turns thinking off.
+# The reasoning efforts the server takes (the pinned engine's zig/src/server/fields.zig);
+# none turns thinking off.
 EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
 
 

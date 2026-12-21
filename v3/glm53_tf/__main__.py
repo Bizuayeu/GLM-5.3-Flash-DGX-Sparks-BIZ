@@ -34,7 +34,7 @@ def main(argv=None):
         parser.error("unknown command: " + argv[0])
     target = COMMANDS[argv[0]]
     module = importlib.import_module("glm53_tf." + target)
-    # score-nll, long-input, mojibake and agent-turns return their exit status; the others return None (0) or exit.
+    # A command's main returns its exit status, or None (0), or exits itself.
     raise SystemExit(module.main(argv[1:]))
 
 

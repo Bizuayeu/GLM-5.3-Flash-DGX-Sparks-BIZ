@@ -12,10 +12,9 @@ LINE = Path(__file__).resolve().parents[1]
 ROOT = LINE.parent
 STATE = ROOT / "state"
 # The checkpoints 3.x serves, which download and verify-download fetch by --checkpoint, or
-# by --tp as that TP's release file (config/tp*.env) serves it at its lock's revision: from
-# 3.16.0 Jammed XSFP4 NZ5 at TP=2 (3.12.0 to 3.15.0 served Jammed XSFP4 there) and XSFP4 at
-# TP=3 and TP=4. One of the two is required (up to 3.11.x a run without either fetched XSFP4).
-# A rank file's CHECKPOINT line serves another one at its lock's revision.
+# by --tp as that TP's release file (config/tp*.env) serves it at its lock's revision
+# (TP_CHECKPOINTS below). One of the two is required. A rank file's CHECKPOINT line serves
+# another one at its lock's revision.
 # Each checkpoint's name, label and lock under config/; the names, locks and help below are read from it.
 CHECKPOINT_TABLE = {
     "xsfp4": ("XSFP4", "xsfp4.lock.json"),
