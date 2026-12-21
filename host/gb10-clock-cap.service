@@ -1,11 +1,15 @@
 # The cap's rationale and measured cost: docs/hosts.md#gpu-clock-cap in this repository.
 [Unit]
 Description=GB10 GPU clock cap against the hard power-off under sustained load
-After=nvidia-persistenced.service
+After=nvidia-persistenced.service gb10-telemetry.service
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+# Waits for a row the logger writes after this start, 10 s at most, then locks with or without one:
+# the logger's nvidia-smi is the client that keeps the driver holding the locked clocks, and the
+# heat cap, started after this unit, then reads a fresh row.
+ExecStartPre=-/bin/sh -c 'm=$$(mktemp -p /run); for i in $$(seq 20); do find /var/log/gb10-telemetry -maxdepth 1 -name "*.jsonl" -newer "$$m" 2>/dev/null | grep -q . && break; sleep 0.5; done; rm -f "$$m"'
 ExecStart=/usr/bin/nvidia-smi -lgc 300,2200
 ExecStop=/usr/bin/nvidia-smi -rgc
 

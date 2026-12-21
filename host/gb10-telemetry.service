@@ -1,6 +1,6 @@
 [Unit]
 Description=GB10 telemetry (temperatures, GPU power and clock every 2 s, fsynced)
-After=nvidia-persistenced.service gb10-clock-cap.service
+After=nvidia-persistenced.service
 
 [Service]
 ExecStart=/usr/local/sbin/gb10-telemetry

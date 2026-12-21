@@ -491,12 +491,26 @@ class InstallTests(unittest.TestCase):
         self.assertRegex(unit, r"(?m)^User=@SERVICE_USER@$")
         self.assertIn("@SERVICE_USER@", self.install)
 
-    def test_logger_starts_after_the_cap_so_a_boots_first_row_is_under_it(self):
-        # a reference host's first row after a reboot came 0.5 s before the cap (2026-12-20)
-        unit = (HOST / "gb10-telemetry.service").read_text(encoding="utf-8")
-        after = re.search(r"(?m)^After=(.*)$", unit).group(1).split()
-        self.assertIn("gb10-clock-cap.service", after)
-        self.assertIn("nvidia-persistenced.service", after)
+    def after(self, name):
+        unit = (HOST / name).read_text(encoding="utf-8")
+        return re.search(r"(?m)^After=(.*)$", unit).group(1).split()
+
+    def test_the_cap_is_locked_after_the_loggers_first_row(self):
+        # the logger's nvidia-smi is the client that keeps the driver holding the locked clocks;
+        # a reference host booted with the logger after the cap read 2,366 MHz in its first row,
+        # and its heat cap read the last boot's row as stale (2026-12-21)
+        self.assertIn("gb10-telemetry.service", self.after("gb10-clock-cap.service"))
+        self.assertIn(
+            "nvidia-persistenced.service", self.after("gb10-clock-cap.service")
+        )
+        self.assertNotIn("gb10-clock-cap.service", self.after("gb10-telemetry.service"))
+        unit = (HOST / "gb10-clock-cap.service").read_text(encoding="utf-8")
+        wait = re.search(r"(?m)^ExecStartPre=-(.*)$", unit).group(1)
+        self.assertIn("/var/log/gb10-telemetry", wait)
+        self.assertIn("-newer", wait)
+        self.assertIn(
+            "seq 20", wait
+        )  # 10 s at most: the cap is locked without a row too
 
     def installed(self, text):
         """The files a part of install.sh installs, as {destination: source}."""

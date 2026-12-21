@@ -8,9 +8,9 @@
 
 | ファイル | 役割 |
 |---|---|
-| `gb10-clock-cap.service` | systemdのoneshot。起動のたびに `nvidia-smi -lgc` でGPUクロックの範囲を固定し、止めるときに `-rgc` で外す |
+| `gb10-clock-cap.service` | systemdのoneshot。起動のたびに、unitが始まった後に記録係が1行書くのを待って（長くて10秒）、`nvidia-smi -lgc` でGPUクロックの範囲を固定する。固定が記録係の `nvidia-smi` が付いた状態で掛かるようにするため。止めるときに `-rgc` で外す |
 | `gb10-telemetry` | Pythonの記録係。2秒ごとに1行のJSONを `/var/log/gb10-telemetry/<UTCの日付>.jsonl` に書き、電源断でも直前の標本が残るよう1行ずつfsyncする。14日分を残す |
-| `gb10-telemetry.service` | 記録係をサービスのユーザーで常駐させる（`Restart=always`）。起動の最初の行が上限の後になるよう、上限の後に起こす |
+| `gb10-telemetry.service` | 記録係をサービスのユーザーで常駐させる（`Restart=always`） |
 | `install.sh` | 2つのunitを据え付けて有効にし、入れ直しでも新しいプログラムで動くよう記録係を再起動し、記録係の再起動で固定が外れうるのでクロックの上限も掛け直し、状態、固定したクロック、上限のjournalの最後の数行、記録の最後の1行を表示する。`--heat-cap` のときは熱の上限も |
 | `cool-gate` | 記録を読み、ホストが冷えるまで待つ |
 | `thermal-watch` | 記録を読み、ホストが熱いままならエンジンを止める |
