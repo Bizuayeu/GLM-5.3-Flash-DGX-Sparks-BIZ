@@ -48,10 +48,10 @@ python -m glm53_tf download --tp 2 --background
 python -m glm53_tf verify-download --tp 2 --hf .venv/bin/hf --output ../records/checksum-nz5 --wait
 
 # From the checkout root, one host builds the image and the others load it; compare the image IDs (SETUP §3)
-docker build -f v3/docker/Dockerfile -t glm53-tf3:3.20.0 .
+docker build -f v3/docker/Dockerfile -t glm53-tf3:3.20.1 .
 
 # Each host, from the checkout root (SETUP §4)
-v3/scripts/create_container.sh glm53-tf3:3.20.0 ~/glm53-tf3
+v3/scripts/create_container.sh glm53-tf3:3.20.1 ~/glm53-tf3
 cp v3/examples/tp2-rank0.env ~/glm53-tf3/rank.env     # tp2-rank1 on the other host; then put this host's values
 
 # Once, on one host: the ranks' key, copied to the other host over the link and chmod 600 there (SETUP §4)

@@ -48,10 +48,10 @@ python -m glm53_tf download --tp 2 --background
 python -m glm53_tf verify-download --tp 2 --hf .venv/bin/hf --output ../records/checksum-nz5 --wait
 
 # checkoutの根で、1台がimageをbuildし、他はそれを読み込む。image IDを比べる（SETUP §3）
-docker build -f v3/docker/Dockerfile -t glm53-tf3:3.20.0 .
+docker build -f v3/docker/Dockerfile -t glm53-tf3:3.20.1 .
 
 # 各ホストで、checkoutのルートから（SETUP §4）
-v3/scripts/create_container.sh glm53-tf3:3.20.0 ~/glm53-tf3
+v3/scripts/create_container.sh glm53-tf3:3.20.1 ~/glm53-tf3
 cp v3/examples/tp2-rank0.env ~/glm53-tf3/rank.env     # もう1台は tp2-rank1。その後このホストの値に直す
 
 # 一度だけ、ある1台で：rankどうしの鍵。もう1台へリンクで写し、そこで chmod 600 する（SETUP §4）

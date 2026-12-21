@@ -4,6 +4,34 @@
 
 The 3.x line, served by TensorFold's native engine. A `v3.*` tag publishes its section from this file once the section's heading carries the release date. The 2.x line's history is in [v2/CHANGELOG.md](../v2/CHANGELOG.md).
 
+## 3.20.1 — 2026-12-21
+
+Notes, checks and host tools on 3.20.0's engine: upstream TensorFold v1.4.7 (`beb7f1f4`), the same `tensorfold-native` byte for byte. The release files' notes say what 3.20.0 measured of the copies, and `serve.sh`'s says which images 1.4.7 reads; three checks that 3.20.0's acceptance only recorded now decide it; the host kit locks the clocks again after a reinstall restarts the logger, and at boot locks them once the logger runs; the links to upstream's pages point to v1.4.7. The checkpoints and every serving value are 3.20.0's. The image is `glm53-tf3:3.20.1` (`sha256:3c02b55cae5ffb9fbb52d680eaa9234e0bf463c96c32525f0f4aae35974d9bcb`); of its files only `serve.sh` and the release files differ from 3.20.0's, in comments.
+
+### Serving defaults
+
+- `config/tp2.env`, `tp3.env` and `tp4.env` keep 3.20.0's values. The note on `TF_GLM_COPIES` now reads that the copies are on from 3.20.0, on upstream 1.4.7, the engine's own default being off, with one stream's decode within the launches' spread, edits in fewer rounds and JSON at four and eight streams faster, as 3.20.0 measured them. 3.20.0's note named 1.4.6 and said one stream at TP=3 decoded as fast as off.
+
+### Image and launch
+
+- `serve.sh`'s note on `VISION` names GIF, BMP and TIFF data URLs beside PNG, JPEG and WebP, as 1.4.7 reads them. Its code is 3.20.0's.
+- The [TP=4 examples](examples/tp4-rank0.env)' notes on this line's #7829 say it is not in 1.4.7, where they said 1.4.6.
+
+### Host tools
+
+- `install.sh` restarts `gb10-clock-cap.service` after it restarts the logger, and prints the cap's last journal lines. The logger's long-running `nvidia-smi` is the client that keeps the driver holding the locked clocks, and its restart can release them; from 2026-10-06 a reinstall restarted the logger alone, which could leave a host without its cap until the cap's unit next started. On a reference host the reinstall now locked 2,200 MHz with the new logger running.
+- `gb10-clock-cap.service` starts after `gb10-telemetry.service` and waits, 10 s at most, for a row the logger writes after the unit starts, then locks the clocks with or without one ([host tools](../host/README.md)). The lock is taken with the logger's `nvidia-smi` attached, and the heat cap, which starts after the cap unit, reads a fresh row. The logger's first row of a boot, taken as the GPU wakes, can read above the cap whatever the order (2,366 MHz on a reference host with the logger started after the cap, 910 to 2,392 MHz with both started together); in this order it comes before the cap. On a reference host's reboot the logger's first row came 0.48 s before the lock, the heat cap started at 2,200 MHz on that row, and under load the clock stayed at 2,184 to 2,190 MHz. A reinstall puts the new unit in place; it takes effect at the next boot.
+
+### Documentation
+
+- [Validation](docs/validation.md)'s image check asks a GIF of the picture to answer and a 32-bit `BI_BITFIELDS` BMP to be refused with 400, and its stop string's check asks for the numbers from 1 to 100 and stops at 50, where it asked for 1,000 and stopped at 300, which the count did not reach at TP=3 and TP=4; the [benchmark method](docs/benchmarks.md) says so too.
+- The [README](README.md)'s links to upstream's API page and runbook point to v1.4.7, where they pointed to v1.4.2; the sentence quoted from the API page and both headings are in 1.4.7.
+- The commands in the README, setup and operations build and name `glm53-tf3:3.20.1`.
+
+### Accepted
+
+On the reference hosts on 2026-12-21, with the release image started by its own `serve.sh` and `cluster.sh`, one launch at each TP size of the release files on the default checkpoint, on the same pairs and rings as 3.20.0's acceptance. The image's engine was 3.20.0's (`tensorfold-native` 1.4.7, its sha256 beginning `0c23dd8811e01b78`), and at TP=2, TP=3 and TP=4 the decode-check hashes, the `bench --kinds edit` reply and the thirteen greedy replies of requests at once were 3.20.0's acceptance's. The prompt-score and structured-output checks passed at every TP size. A GIF of the picture answered and a `BI_BITFIELDS` BMP and an audio part were refused with 400 at every TP size, at TP=3 in a launch of its own. The stop string's check, counting to 100, ended at 49 with `finish_reason` `stop` at every TP size; asked to count to 1,000, the count still did not reach 300 at TP=3 and TP=4, and at TP=2 reached it with lines repeated. Speed was not measured again: the engine and every serving value are 3.20.0's ([measured on the release](README.md#measured-on-the-release)).
+
 ## 3.20.0 — 2026-12-20
 
 The engine moves onto upstream TensorFold v1.4.7 itself (`beb7f1f4`), with no commit of this line's, and every release file turns on the verified copies as drafts, which 3.17.0 to 3.19.0 kept off; the TP=4 examples admit the switchless ring at the engine's new start-up check, and the tool-argument gate asks the model to show a draft before it sends it. The checkpoints are 3.16.0's: Jammed XSFP4 NZ5 at TP=2 and XSFP4 at TP=3 and TP=4. The image is `glm53-tf3:3.20.0` (`sha256:8b6d34ae6f4f29ee949b788d37fe9621e2f0092821571fdc619762e3accef4b0`), the first new one since 3.18.0's.
